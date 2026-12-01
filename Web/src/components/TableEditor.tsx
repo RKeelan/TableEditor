@@ -802,7 +802,12 @@ function TableSection({
         {undoBlock}
         {summarised && (
           <div className="mb-5 mt-2">
-            <Summary cards={cards} sections={sections} onAsk={leaveTo} />
+            <Summary
+              cards={cards}
+              sections={sections}
+              rowStarts={overview?.section_rows}
+              onAsk={leaveTo}
+            />
           </div>
         )}
         <div
@@ -858,7 +863,14 @@ function TableSection({
           }
         >
           <div className="summary-block">
-            {summarised && <Summary cards={cards} sections={sections} onAsk={leaveTo} />}
+            {summarised && (
+              <Summary
+                cards={cards}
+                sections={sections}
+                rowStarts={overview?.section_rows}
+                onAsk={leaveTo}
+              />
+            )}
             <div
               ref={paneRef}
               onScroll={markStuck}

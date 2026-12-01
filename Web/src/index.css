@@ -658,7 +658,7 @@
   }
 
   /* A table with a summary above it: the cards in one row, the sections in a
-     row beneath them, and the table's box under both, the three one block as
+     row or rows beneath them, and the table's box under both, all one block as
      wide as the widest of them and no wider than the page. The cards are
      equal columns, which makes each as wide as the widest needs and all of
      them one height; the sections are columns as wide as their content,
@@ -701,6 +701,12 @@
       grid-template-columns: none;
       grid-auto-flow: column;
       grid-auto-columns: auto;
+    }
+    /* A row begun beneath another keeps its sections at their content's
+       width, from the left, rather than sharing the block's width, which
+       the rows above set. */
+    .summary-sections + .summary-sections {
+      justify-content: start;
     }
   }
 

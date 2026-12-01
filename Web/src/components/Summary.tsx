@@ -4,13 +4,15 @@ import {
   type ViewSection,
   dockColumns,
   isEmptySection,
+  sectionRows,
 } from "../lib/view";
 import { CardBlock } from "./CardBlock";
 import { FrozenSection } from "./FrozenSection";
 import { SectionTable } from "./SectionTable";
 
 /** What a table's overview says above it: its cards in one row, and its
- *  sections, as small tables, in a row beneath them.
+ *  sections, as small tables, in a row beneath them, or in rows one beneath
+ *  another where the overview begins more than one.
  *
  *  The cards share one width and one height, set by the one that needs most,
  *  and each section is as wide as its content, the sections sharing whatever
@@ -23,10 +25,13 @@ import { SectionTable } from "./SectionTable";
 export function Summary({
   cards,
   sections,
+  rowStarts,
   onAsk,
 }: {
   cards: readonly Card[];
   sections: readonly ViewSection[];
+  /** The index of each section that begins a row of its own. */
+  rowStarts?: readonly number[];
   onAsk: (href: string) => void;
 }) {
   return (
@@ -38,13 +43,13 @@ export function Summary({
           ))}
         </div>
       )}
-      {sections.length > 0 && (
-        <div className="summary-sections">
-          {sections.map((section, i) => (
+      {sectionRows(sections, rowStarts).map((row, r) => (
+        <div key={r} className="summary-sections">
+          {row.map((section, i) => (
             <SummarySection key={`${i}-${section.heading ?? ""}`} section={section} />
           ))}
         </div>
-      )}
+      ))}
     </div>
   );
 }

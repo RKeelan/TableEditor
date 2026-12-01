@@ -34,6 +34,10 @@ pub struct Overview {
     dock_cards: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     sections: Vec<Section>,
+    /// The index of each section that begins a row of its own, beneath the
+    /// sections before it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    section_rows: Vec<usize>,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -86,12 +90,24 @@ impl Overview {
         self
     }
 
-    /// A small table in the row between the cards and the table, after those
-    /// already given. Its heading and note are drawn where given; a summary's
+    /// A small table between the cards and the table, beside those already
+    /// given in its row, which is the last row [`Overview::new_section_row`]
+    /// began, or the only one. Its heading and note are drawn where given; a summary's
     /// sections usually go without, since their first column's header says
     /// what each breaks down.
     pub fn section(mut self, section: Section) -> Self {
         self.sections.push(section);
+        self
+    }
+
+    /// Begin a new row of sections: the next section given is drawn beneath
+    /// those already given rather than beside them. Before the first section,
+    /// or a second time with no section between, it does nothing.
+    pub fn new_section_row(mut self) -> Self {
+        let next = self.sections.len();
+        if next > 0 && self.section_rows.last() != Some(&next) {
+            self.section_rows.push(next);
+        }
         self
     }
 
@@ -330,6 +346,29 @@ mod tests {
             serde_json::to_value(sectioned).unwrap(),
             json!({ "sections": [{ "columns": [
                 { "field": "branch", "label": "Branch", "type": "string" } ], "rows": [] }] })
+        );
+    }
+
+    #[test]
+    fn a_new_section_row_names_the_section_that_begins_it() {
+        let section = |field: &str| Section::new([Column::string(field, field)]);
+        let overview = Overview::new()
+            .new_section_row()
+            .section(section("branch"))
+            .section(section("month"))
+            .new_section_row()
+            .new_section_row()
+            .section(section("genre"));
+        let sent = serde_json::to_value(overview).unwrap();
+        assert_eq!(sent["sections"].as_array().unwrap().len(), 3);
+        assert_eq!(sent["section_rows"], json!([2]));
+
+        let one_row = Overview::new().section(section("branch"));
+        assert!(
+            serde_json::to_value(one_row)
+                .unwrap()
+                .get("section_rows")
+                .is_none()
         );
     }
 

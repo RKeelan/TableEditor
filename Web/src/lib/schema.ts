@@ -177,6 +177,9 @@ export interface Overview {
    *  above the table. */
   dock_cards?: boolean;
   sections?: ViewSection[];
+  /** The index of each section that begins a row of its own, beneath the
+   *  sections before it. */
+  section_rows?: number[];
 }
 
 /** A row as the editor handles it: the object the server sent, untouched but

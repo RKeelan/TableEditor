@@ -16,6 +16,7 @@ import {
   formValues,
   hrefFor,
   isEmptySection,
+  sectionRows,
   isQuiet,
   linkHref,
   offered,
@@ -312,6 +313,21 @@ describe("an empty section", () => {
     const empty: ViewSection = { heading: "Out", columns: [title], rows: [] };
     expect(isEmptySection(empty)).toBe(true);
     expect(isEmptySection({ ...empty, rows: [{ title: "Moss" }] })).toBe(false);
+  });
+});
+
+describe("a summary's rows of sections", () => {
+  test("are one row where none begins another", () => {
+    expect(sectionRows(["a", "b"])).toEqual([["a", "b"]]);
+    expect(sectionRows([])).toEqual([]);
+  });
+
+  test("begin at each section named", () => {
+    expect(sectionRows(["a", "b", "c", "d"], [2, 3])).toEqual([["a", "b"], ["c"], ["d"]]);
+  });
+
+  test("ignore a start that would leave a row empty", () => {
+    expect(sectionRows(["a", "b", "c"], [0, 2, 2, 1, 3])).toEqual([["a", "b"], ["c"]]);
   });
 });
 

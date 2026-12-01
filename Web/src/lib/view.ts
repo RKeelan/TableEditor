@@ -652,6 +652,25 @@ export function isEmptySection(section: ViewSection): boolean {
   return section.rows.length === 0;
 }
 
+/** A summary's sections in their rows, each row beginning at one of `starts`,
+ *  the indices of the sections that begin a row of their own. An index that
+ *  is not a section's, or that does not follow the one before it, begins
+ *  nothing, and no row is empty. */
+export function sectionRows<T>(
+  sections: readonly T[],
+  starts: readonly number[] = [],
+): T[][] {
+  const rows: T[][] = [];
+  let from = 0;
+  for (const start of starts) {
+    if (start <= from || start >= sections.length) continue;
+    rows.push(sections.slice(from, start));
+    from = start;
+  }
+  if (from < sections.length) rows.push(sections.slice(from));
+  return rows;
+}
+
 /** What a form is filled in with before anything is typed: each field's own
  *  default, and an empty answer for a field that has none. Every field is
  *  present from the start, so a form saved untouched still answers all of
