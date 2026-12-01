@@ -661,10 +661,10 @@
      row or rows beneath them, and the table's box under both, all one block as
      wide as the widest of them and no wider than the page. The cards are
      equal columns, which makes each as wide as the widest needs and all of
-     them one height; the sections are columns as wide as their content,
-     sharing whatever width the block has beyond that; and the table is as
-     wide as the block, the width beyond its columns' own going to the
-     columns that fill. Below 860px the rows do not fit beside one another,
+     them one height; each row of sections is equal columns too, set apart
+     as the cards are, so two sections line up with two cards and a lone one
+     spans the block; and the table is as wide as the block, the width
+     beyond its columns' own going to the columns that fill. Below 860px the rows do not fit beside one another,
      so each is a stack at the page's width. */
   @media (min-width: 860px) {
     .summary-block {
@@ -689,7 +689,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: 1.25rem 2rem;
+    gap: 1.25rem;
   }
   @media (min-width: 860px) {
     .summary-cards {
@@ -700,13 +700,7 @@
     .summary-sections {
       grid-template-columns: none;
       grid-auto-flow: column;
-      grid-auto-columns: auto;
-    }
-    /* A row begun beneath another keeps its sections at their content's
-       width, from the left, rather than sharing the block's width, which
-       the rows above set. */
-    .summary-sections + .summary-sections {
-      justify-content: start;
+      grid-auto-columns: 1fr;
     }
   }
 

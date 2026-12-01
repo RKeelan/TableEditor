@@ -15,8 +15,8 @@ import { SectionTable } from "./SectionTable";
  *  another where the overview begins more than one.
  *
  *  The cards share one width and one height, set by the one that needs most,
- *  and each section is as wide as its content, the sections sharing whatever
- *  width the row has beyond that. Below 860px each row is a stack at the
+ *  and the sections of a row share its width equally, as the cards do, so a
+ *  lone section spans the summary. Below 860px each row is a stack at the
  *  page's width. A section is a table at every width rather than the stack of
  *  cards a view's becomes on a phone, since a summary's are small by design.
  *
