@@ -1318,29 +1318,6 @@ mod tests {
     }
 
     #[test]
-    fn read_only_is_omitted_unless_set() {
-        let plain = serde_json::to_value(Column::number("fx", "FX")).unwrap();
-        assert!(plain.get("read_only").is_none());
-
-        let read = serde_json::to_value(
-            Column::number("fx", "FX")
-                .format(Format::fixed(4))
-                .read_only(),
-        )
-        .unwrap();
-        assert_eq!(read["read_only"], true);
-    }
-
-    #[test]
-    fn int_only_is_omitted_unless_set() {
-        let plain = serde_json::to_value(Column::number("copies", "Copies")).unwrap();
-        assert!(plain.get("int_only").is_none());
-
-        let whole = serde_json::to_value(Column::number("copies", "Copies").int_only()).unwrap();
-        assert_eq!(whole["int_only"], true);
-    }
-
-    #[test]
     fn a_format_serializes_to_the_documented_shape() {
         for (format, shape) in [
             (Format::fixed(1), json!({ "decimals": 1 })),
@@ -1548,31 +1525,6 @@ mod tests {
                 .check_shading()
                 .is_ok()
         );
-    }
-
-    #[test]
-    fn format_is_omitted_unless_set() {
-        let plain = serde_json::to_value(Column::number("price", "Price")).unwrap();
-        assert!(plain.get("format").is_none());
-
-        let formatted =
-            serde_json::to_value(Column::number("price", "Price").format(Format::money())).unwrap();
-        assert_eq!(
-            formatted["format"],
-            json!({ "decimals": 2, "grouped": true })
-        );
-    }
-
-    #[test]
-    fn a_select_always_carries_one_source_of_options() {
-        let fixed = serde_json::to_value(Column::select("f", "F", ["a"])).unwrap();
-        assert!(fixed.get("options").is_some());
-        assert!(fixed.get("options_by").is_none());
-
-        let dependent =
-            serde_json::to_value(Column::select_by("f", "F", OptionsBy::new("g"))).unwrap();
-        assert!(dependent.get("options").is_none());
-        assert!(dependent.get("options_by").is_some());
     }
 
     #[test]

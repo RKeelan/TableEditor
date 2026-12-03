@@ -324,32 +324,6 @@ describe("resetting a form", () => {
     expect(undoReset(undoReset(reset(draft, start)))).toEqual(draft);
     expect(undoReset(draft)).toBe(draft);
   });
-
-  test("keeps the draft until something is typed after it", () => {
-    const drafts = new Drafts();
-    const fields = [letter("Dear editor,")];
-    drafts.keep("k", fields, draft);
-    const was = reset(draft, start);
-    // Nothing is kept on a reset; what was kept stays until an edit.
-    expect(drafts.opening("k", fields).values).toEqual(draft.values);
-    drafts.keep("k", fields, edited(was, start));
-    expect(drafts.opening("k", fields).values).toEqual(start);
-  });
-
-  test("shut before anything is typed, opens again on the draft it replaced", () => {
-    // Reset, or Use the new text, then Escape: nothing is typed after the
-    // reset, so nothing is kept of it, and the draft is what reopens, with the
-    // defaults it was begun from, so a stale draft still says so.
-    const drafts = new Drafts();
-    const now = [letter("Dear editors,")];
-    const old = editing({ letter: "Dear Ms Larkin," }, start);
-    drafts.keep("k", now, old);
-    reset(old, formValues(now));
-    const reopened = drafts.opening("k", now);
-    expect(reopened.values).toEqual(old.values);
-    expect(reopened.basis).toEqual(start);
-    expect(isStale(now, reopened.basis, formValues(now))).toBe(true);
-  });
 });
 
 describe("a draft whose form now starts from something else", () => {

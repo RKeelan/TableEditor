@@ -7,6 +7,7 @@
 // button and the form are on the page; what the form is posted to, and what
 // the write does, are the server's.
 
+import type { AppPayload } from "./api";
 import type { Column, NumberFormat, Row, RowLink, SelectOption } from "./schema";
 import { figureTone } from "./format";
 import { cellFigure, cellText, formatOf, unitChars } from "./rows";
@@ -699,4 +700,33 @@ export function actionArgs(
   formArgs: Record<string, string> | undefined,
 ): Record<string, string> {
   return { ...pageArgs, ...(formArgs ?? {}) };
+}
+
+/** What to open: what the address asks for, or, where it asks for nothing,
+ *  whatever the app puts on its front page — falling back to the first table,
+ *  which is what an app that names no front page opens. */
+export function resolveTarget(app: AppPayload, asked: Target): Target {
+  if (asked.kind !== "none") return asked;
+  const front = app.front;
+  if (front && "view" in front) {
+    return { kind: "view", name: front.view, args: {} };
+  }
+  if (front && "table" in front) {
+    return { kind: "table", name: front.table, args: {} };
+  }
+  const first = app.tables[0];
+  return first
+    ? { kind: "table", name: first.table, args: {} }
+    : { kind: "none" };
+}
+
+/** Whether the app serves what the address asked for. */
+export function isServed(app: AppPayload, target: Target): boolean {
+  if (target.kind === "view") {
+    return (app.views ?? []).some((v) => v.view === target.name);
+  }
+  if (target.kind === "table") {
+    return app.tables.some((t) => t.table === target.name);
+  }
+  return false;
 }

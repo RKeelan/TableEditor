@@ -25,8 +25,8 @@
 
 import { ACTION_TIMEOUT_MS, postAction } from "./api";
 import { ApiError, describeError } from "./errors";
-import { type FormRef, sortedArgs } from "./form";
-import { type ActionResult, actionArgs } from "./view";
+import { type FormRef, rowIdentity, sortedArgs } from "./form";
+import { type ActionResult, type DetailRow, actionArgs } from "./view";
 
 /** How long an action can be undone for. */
 export const UNDO_WINDOW_MS = 10_000;
@@ -111,6 +111,35 @@ export function hiddenKeys(actions: readonly PendingAction[]): Set<string> {
   return new Set(
     actions.filter((a) => !isSettledForTheReader(a)).map((a) => a.key),
   );
+}
+
+/** The rows of a detail page's section that the page draws: those offering none
+ *  of the actions in `hidden`, each with the key it is drawn by.
+ *
+ *  The key says which row it is rather than where it is or what it is called,
+ *  so a save that retitles or reorders the rows draws each in place: see
+ *  `rowIdentity`. Two rows the page cannot tell apart are numbered. */
+export function shownRows(
+  rows: readonly DetailRow[],
+  hidden: ReadonlySet<string>,
+  view: string,
+  pageArgs: Record<string, string>,
+): { row: DetailRow; key: string }[] {
+  const seen = new Map<string, number>();
+  return rows
+    .filter(
+      (row) =>
+        !(row.buttons ?? []).some(
+          (button) =>
+            button.type === "form" && hidden.has(pendingKey(view, pageArgs, button)),
+        ),
+    )
+    .map((row) => {
+      const identity = rowIdentity(row);
+      const n = seen.get(identity) ?? 0;
+      seen.set(identity, n + 1);
+      return { row, key: `${identity}#${n}` };
+    });
 }
 
 /** Whether the reader can now act on an action's row: it was refused, or it got

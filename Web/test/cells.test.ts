@@ -5,6 +5,7 @@ import {
   figureOf,
   gridColumns,
   noteColumns,
+  noteFacts,
   noteFlagRaw,
   noteMarked,
   rowReadOnly,
@@ -167,5 +168,35 @@ describe("a boolean in a note", () => {
   test("writes true where ticked and clears the field where not", () => {
     expect(noteFlagRaw(true)).toBe("true");
     expect(noteFlagRaw(false)).toBe("");
+  });
+});
+
+describe("what a read-only note says from the columns drawn in it", () => {
+  const supplier: Column = {
+    field: "supplier",
+    label: "Supplier",
+    type: "select",
+    options: [{ value: "nd", label: "Nine Doors" }, { value: "Other" }],
+    in_note_of: "line",
+  };
+  const gift: Column = { field: "gift", label: "Gift", type: "boolean", in_note_of: "line" };
+  const order: Column = { field: "order", label: "Order", type: "number", in_note_of: "line" };
+  const columns = [supplier, gift, order];
+
+  test("is a select by its option's label, a true boolean by its own, and the rest as stored", () => {
+    expect(noteFacts(columns, { supplier: "nd", gift: true, order: 0 })).toEqual([
+      "Nine Doors",
+      "Gift",
+      "0",
+    ]);
+  });
+
+  test("is a select's stored value, marked as it is in a cell, where its options do not offer it", () => {
+    expect(noteFacts(columns, { supplier: "gone" })).toEqual(["gone (not in the list)"]);
+  });
+
+  test("leaves out what is empty and a boolean that is not true", () => {
+    expect(noteFacts(columns, { supplier: "", gift: false, order: null })).toEqual([]);
+    expect(noteFacts(columns, { gift: "true" })).toEqual([]);
   });
 });

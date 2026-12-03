@@ -2,6 +2,7 @@
 // gives a cell, and the notes a row keeps on its cells. The rules about them
 // that need no browser are here, so the cell and its note only draw them.
 
+import { selectOptions } from "./rows";
 import type { CellSettings, Column, Derived, Row, Schema } from "./schema";
 import type { Tone } from "./view";
 
@@ -132,6 +133,22 @@ export function writeNote(row: Row, notesIn: string, field: string, text: string
  *  The raw value is the one a boolean cell's select writes. */
 export function noteFlagRaw(checked: boolean): string {
   return checked ? "true" : "";
+}
+
+/** What a note says from the columns drawn in it, read-only: a boolean that is
+ *  true by its column's label, a select by its option's label, and anything
+ *  else that is not empty as it is stored. */
+export function noteFacts(columns: readonly Column[], row: Row): string[] {
+  return columns.flatMap((column) => {
+    const value = row[column.field];
+    if (column.type === "boolean") return value === true ? [column.label] : [];
+    if (value === undefined || value === null || value === "") return [];
+    if (column.type === "select") {
+      const option = selectOptions(column, row).find((o) => o.value === String(value));
+      return [option?.label ?? String(value)];
+    }
+    return [String(value)];
+  });
 }
 
 /** Whether a cell's corner is marked as having a note: it has stored text, or

@@ -45,6 +45,7 @@ import {
   isDoublePress,
   pendingActions,
   pendingKey,
+  shownRows,
 } from "../lib/pending";
 import type { SelectOption } from "../lib/schema";
 import {
@@ -367,24 +368,7 @@ function SectionBlock({
   useEffect(() => setOpen(wide), [wide]);
   const mark = sectionMark(section.heading);
 
-  // Rows are keyed by which row each is rather than by where it is or what it
-  // is called, so a save that retitles or reorders them draws each in place:
-  // see `rowIdentity`. Two rows the page cannot tell apart are numbered.
-  const seen = new Map<string, number>();
-  const showing = section.rows.filter(
-    (row) =>
-      !(row.buttons ?? []).some(
-        (button) =>
-          button.type === "form" &&
-          forms.hidden.has(pendingKey(forms.view, forms.args, button)),
-      ),
-  );
-  const keyed = showing.map((row) => {
-    const identity = rowIdentity(row);
-    const n = seen.get(identity) ?? 0;
-    seen.set(identity, n + 1);
-    return { row, key: `${identity}#${n}` };
-  });
+  const showing = shownRows(section.rows, forms.hidden, forms.view, forms.args);
 
   const body = (
     <>
@@ -393,7 +377,7 @@ function SectionBlock({
       )}
       {showing.length > 0 && (
         <ul className={"detail-rows" + (section.numbered ? " ranked" : "")}>
-          {keyed.map(({ row, key }) => (
+          {showing.map(({ row, key }) => (
             <RowBlock
               key={key}
               row={row}

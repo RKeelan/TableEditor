@@ -14,9 +14,10 @@ import {
   isUndoKey,
   pausesTimers,
   pendingKey,
+  shownRows,
 } from "../src/lib/pending";
 import { ApiError } from "../src/lib/errors";
-import type { ActionResult } from "../src/lib/view";
+import type { ActionResult, DetailRow } from "../src/lib/view";
 
 /** A store on a clock the test moves, whose posts wait to be answered. */
 function harness() {
@@ -756,5 +757,38 @@ describe("coming back from the back-forward cache", () => {
     await settle();
     store.restored();
     expect(failureOf(store.actions(), NINE_DOORS.key)).toBe("No.");
+  });
+});
+
+describe("the rows a section draws", () => {
+  const row = (title: string, book: string): DetailRow => ({
+    title,
+    buttons: [
+      { label: "Withdraw", type: "form", action: "withdraw", args: { book }, fields: [] },
+    ],
+  });
+  const asked = { branch: "cen" };
+  const key = (book: string) =>
+    pendingKey("branch", asked, { action: "withdraw", args: { book } });
+
+  test("leave out every row offering a hidden action", () => {
+    const rows = [row("Moss", "moss"), row("Ferns", "ferns"), row("Moss again", "moss")];
+    const shown = shownRows(rows, new Set([key("moss")]), "branch", asked);
+    expect(shown.map((s) => s.row.title)).toEqual(["Ferns"]);
+    // The same action hidden on another view, or another page of this one, is
+    // another offer.
+    expect(shownRows(rows, new Set([key("moss")]), "shelf", asked)).toHaveLength(3);
+    expect(shownRows(rows, new Set([key("moss")]), "branch", { branch: "hb" })).toHaveLength(3);
+  });
+
+  test("keep their keys through a retitling and a reordering", () => {
+    const before = shownRows([row("Moss", "moss"), row("Ferns", "ferns")], new Set(), "branch", asked);
+    const after = shownRows([row("Ferns", "ferns"), row("Mosses", "moss")], new Set(), "branch", asked);
+    expect(after.map((s) => s.key)).toEqual([before[1].key, before[0].key]);
+  });
+
+  test("are numbered where the page cannot tell them apart", () => {
+    const shown = shownRows([{ title: "Moss" }, { title: "Moss" }], new Set(), "branch", asked);
+    expect(new Set(shown.map((s) => s.key)).size).toBe(2);
   });
 });

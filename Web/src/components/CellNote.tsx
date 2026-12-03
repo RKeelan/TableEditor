@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { noteColumns, noteFlagRaw, noteMarked, storedNote } from "../lib/cells";
+import { noteColumns, noteFacts, noteFlagRaw, noteMarked, storedNote } from "../lib/cells";
 import { selectOptions } from "../lib/rows";
 import type { CellSettings, Column, Row, Schema } from "../lib/schema";
 import { hideNote, hovers, isEditingNote, refreshNote, showNote } from "./NotePopover";
@@ -66,16 +66,7 @@ export function useCellNote({
   const marked = noteMarked(text, settings, underlaid);
 
   // What the note says, read-only. Nothing at all is no note to show.
-  const facts = inNote.flatMap((other) => {
-    const value = row[other.field];
-    if (other.type === "boolean") return value === true ? [other.label] : [];
-    if (value === undefined || value === null || value === "") return [];
-    if (other.type === "select") {
-      const option = selectOptions(other, row).find((o) => o.value === String(value));
-      return [option?.label ?? String(value)];
-    }
-    return [String(value)];
-  });
+  const facts = noteFacts(inNote, row);
   const shown =
     settings.note !== undefined || facts.length > 0 || text.trim() !== "" ? (
       <>

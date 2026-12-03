@@ -20,7 +20,9 @@ import {
   isQuiet,
   linkHref,
   offered,
+  isServed,
   parseTarget,
+  resolveTarget,
   rowCardFor,
   isPageClick,
   dockColumns,
@@ -35,7 +37,6 @@ import {
   viewCellText,
   viewHref,
 } from "../src/lib/view";
-import { isServed, resolveTarget } from "../src/App";
 
 const title: Column = {
   field: "title",

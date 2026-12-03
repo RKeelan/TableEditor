@@ -4,10 +4,11 @@ import { describeError } from "./lib/errors";
 import { holdsTable, pendingActions } from "./lib/pending";
 import { type PendingSave, leave } from "./lib/save";
 import {
-  type Target,
   isPageClick,
+  isServed,
   offered,
   parseTarget,
+  resolveTarget,
   tableHref,
   viewHref,
 } from "./lib/view";
@@ -16,35 +17,6 @@ import { TableEditor } from "./components/TableEditor";
 import { UndoToasts } from "./components/UndoToasts";
 import { ThemeMenu } from "./components/ThemeMenu";
 import { ViewPage } from "./components/ViewPage";
-
-/** What to open: what the address asks for, or, where it asks for nothing,
- *  whatever the app puts on its front page — falling back to the first table,
- *  which is what an app that names no front page opens. */
-export function resolveTarget(app: AppPayload, asked: Target): Target {
-  if (asked.kind !== "none") return asked;
-  const front = app.front;
-  if (front && "view" in front) {
-    return { kind: "view", name: front.view, args: {} };
-  }
-  if (front && "table" in front) {
-    return { kind: "table", name: front.table, args: {} };
-  }
-  const first = app.tables[0];
-  return first
-    ? { kind: "table", name: first.table, args: {} }
-    : { kind: "none" };
-}
-
-/** Whether the app serves what the address asked for. */
-export function isServed(app: AppPayload, target: Target): boolean {
-  if (target.kind === "view") {
-    return (app.views ?? []).some((v) => v.view === target.name);
-  }
-  if (target.kind === "table") {
-    return app.tables.some((t) => t.table === target.name);
-  }
-  return false;
-}
 
 export function App() {
   const [app, setApp] = useState<AppPayload | null>(null);

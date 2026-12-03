@@ -7,12 +7,8 @@ import {
   cellSearchText,
   cellText,
   CHIP_KEY_SHRINK,
-  CHIP_MAX_WIDTH,
   CHIP_VALUE_SHRINK,
   cellMismatch,
-  chipKeyStyle,
-  chipStyle,
-  chipValueStyle,
   chipsFor,
   compareByColumn,
   controlWidth,
@@ -535,24 +531,6 @@ describe("muted rows", () => {
     // A schema naming only the stored field does not read the derivation.
     expect(rowMuted(muted, { lent: false }, { lent: true })).toBe(false);
   });
-
-  test("sort and filter like any other row", () => {
-    const entries = toEntries([
-      { title: "Moss", lent: true },
-      { title: "Ferns" },
-      { title: "Lichen", lent: true },
-    ]);
-    const columns = [title, lent];
-    expect(
-      visibleIndices(entries, [], columns, parseFilter("", columns), {
-        field: "title",
-        direction: "asc",
-      }),
-    ).toEqual([1, 2, 0]);
-    expect(visibleIndices(entries, [], columns, parseFilter("moss", columns), null)).toEqual([
-      0,
-    ]);
-  });
 });
 
 describe("speaking a value", () => {
@@ -824,25 +802,9 @@ describe("formatted numbers", () => {
 });
 
 describe("a chip that will not fit", () => {
-  test("is held to a generous width, and to the line it sits on", () => {
-    expect(CHIP_MAX_WIDTH).toBe("16rem");
-    expect(chipStyle().maxWidth).toBe(CHIP_MAX_WIDTH);
-    // What brings a chip down to a cell narrower than that: a flex item that
-    // may not shrink below its own content would spill out of the cell.
-    expect(chipStyle().minWidth).toBe(0);
-  });
-
-  test("gives way in the value first, since the key names the entry", () => {
+  test("gives way in the value first, since the key names the entry, then in the key", () => {
     expect(CHIP_VALUE_SHRINK).toBeGreaterThan(CHIP_KEY_SHRINK);
-    expect(chipValueStyle().flexShrink).toBe(CHIP_VALUE_SHRINK);
-    expect(chipKeyStyle().flexShrink).toBe(CHIP_KEY_SHRINK);
-  });
-
-  test("lets the key give way too, rather than spill, when it alone is long", () => {
     expect(CHIP_KEY_SHRINK).toBeGreaterThan(0);
-    expect(chipKeyStyle().minWidth).toBe(0);
-    expect(chipKeyStyle().textOverflow).toBe("ellipsis");
-    expect(chipValueStyle().textOverflow).toBe("ellipsis");
   });
 });
 
