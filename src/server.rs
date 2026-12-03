@@ -67,8 +67,7 @@ pub struct ServerArgs {
     #[arg(long)]
     pub restart: bool,
 
-    /// Development mode: serve only `/api` in the foreground (no embedded UI,
-    /// no browser). Bun's dev server serves the UI and proxies `/api` here.
+    /// Serve only `/api` in the foreground, for development.
     #[arg(long)]
     pub api_only: bool,
 }
