@@ -2,11 +2,11 @@
 
 `table-editor` is a loopback HTTP server and an embedded browser bundle for a repository's `Data/*.jsonl` tables: editors for typing them, and views for reading across them as rows, as cards, or as one thing in detail, with an action on a detail page as the one thing a view writes. A consuming repository implements `TableLogic` once per table, `ViewLogic` once per view, and `App` once for the collection.
 
-@README.md is the reference for the traits, the API, the schema, and the launch behaviour. Do not restate any of it here; correct it there.
+README.md is the short introduction that crates.io shows. The reference for the traits, the API, the schema and the launch behaviour is in `docs/`, which the README links to file by file, and each version's changes are in `CHANGELOG.md`. Do not restate any of it here; correct it there.
 
 ## Commands
 
-Run from the repository root. The README's Commands section lists the build, format, lint, test and release commands, and which of them are CI gates. Two more are for developing the bundle:
+Run from the repository root. The Commands section of `docs/developing.md` lists the build, format, lint, test and release commands, and which of them are CI gates. Two more are for developing the bundle:
 
 - `cargo run --example library -- web --api-only` — the example consumer's API on 8791, for the dev server to proxy
 - `bun run --cwd Web dev` — the dev server: the bundle with hot reloading on 5173, proxying `/api` to 8791
@@ -15,7 +15,7 @@ CI runs the Rust gates on Linux and the clippy and test gates on Windows, which 
 
 The default `server` feature carries the editor; without it the crate is the JSONL codec, the `amount` module and the error types. Anything added to a gated module, or to the public interface, has to hold up in both configurations, which is why both are gates.
 
-The bundle's logic that can be tested without a browser lives in `Web/src/lib`, and `Web/test` covers it. A rule about rows—what a cleared cell writes, how a new row starts, how a column sorts, what a deletion undoes to—belongs there rather than inside a component, so that it can be tested and so the README can describe one rule rather than several. There is no browser-side test harness: the components hold the parts that need a browser, and those are checked by driving the example.
+The bundle's logic that can be tested without a browser lives in `Web/src/lib`, and `Web/test` covers it. A rule about rows—what a cleared cell writes, how a new row starts, how a column sorts, what a deletion undoes to—belongs there rather than inside a component, so that it can be tested and so the documentation can describe one rule rather than several. There is no browser-side test harness: the components hold the parts that need a browser, and those are checked by driving the example.
 
 The page must ask nothing of the network. A font, a script, or an image from anywhere but the page itself would tell a third party that a private table was opened, and `Web/test/bundle.test.ts` fails the build over it.
 
@@ -53,4 +53,4 @@ Treat everything in this repository as public: files, commit messages, branch an
 
 ## Releasing
 
-`./Release.ps1` builds the bundle, packages, checks the packaged page, and dry-runs the publish; CI runs it on every change. `./Release.ps1 -Publish` also uploads, then tags the commit it published `v<version>` and pushes the tag; it refuses on a dirty tree, a placeholder page, or a version that is already tagged. A published version is permanent: yankable, never replaceable. See the README's Releasing section for the full procedure, and its Versions section for what a bump means.
+`./Release.ps1` builds the bundle, packages, checks the packaged page, and dry-runs the publish; CI runs it on every change. `./Release.ps1 -Publish` also uploads, then tags the commit it published `v<version>` and pushes the tag; it refuses on a dirty tree, a placeholder page, or a version that is already tagged. A published version is permanent: yankable, never replaceable. See the Releasing section of `docs/developing.md` for the full procedure, and `CHANGELOG.md` for what a bump means.

@@ -1,7 +1,7 @@
 /**
  * The development server: serves the page with hot reloading, and forwards
  * /api to a running editor server, which the example consumer binds on 8791
- * (see the README).
+ * (see docs/developing.md).
  *
  * A request is forwarded as the page made it, except for `Host`, which names
  * the API's address, so the server's check that a write came from its own page
