@@ -404,10 +404,10 @@ export function cellFigure(column: Column, row: Row, derived: Derived): number |
   return typeof value === "number" ? value : null;
 }
 
-/** Whether a column is a figure: a `number` or a `computed` column with a
- *  format. A figure is right-aligned and drawn in ink, a computed one and a
- *  read-only one included, rather than as the muted read-out either
- *  otherwise gets. */
+/** Whether a column is a figure: a `number`, an `amount` or a `computed`
+ *  column with a format. A figure is right-aligned and drawn in ink, a
+ *  computed one and a read-only one included, rather than as the muted
+ *  read-out either otherwise gets. */
 export function isFigure(column: Column): boolean {
   return formatOf(column) !== undefined;
 }

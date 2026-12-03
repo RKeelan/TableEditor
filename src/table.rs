@@ -2,8 +2,9 @@
 //!
 //! A repository implements [`TableLogic`] once per table and [`App`] once for
 //! the collection. [`Table`] is the object-safe façade the router dispatches
-//! through; a blanket implementation covers every [`TableLogic`], so nothing
-//! outside this module implements it. Its methods are named apart from
+//! through; a type implementing [`TableLogic`] gets it from a blanket
+//! implementation, and a wrapper that does not implement `TableLogic` may
+//! implement it itself. Its methods are named apart from
 //! `TableLogic`'s so that a type implementing both can call either without
 //! disambiguation.
 
@@ -251,10 +252,10 @@ pub(crate) fn told(mut failure: ApiError, sentence: Option<&str>) -> ApiError {
 pub trait TableLogic: Send + Sync + 'static {
     type Row: Serialize + DeserializeOwned + Send + Sync;
 
-    /// The route segment and `?table=` value, such as `books`. The names
-    /// `app`, `health`, `shutdown`, and `stop` are reserved: the first three
-    /// are control endpoints and the fourth is the `stop` subcommand, which
-    /// clap takes before the positional table name.
+    /// The route segment and `?table=` value, such as `books`. The README's
+    /// Reserved names section lists the names a table may not take; `stop` is
+    /// among them because it is the `stop` subcommand, which clap takes before
+    /// the positional table name.
     fn name(&self) -> &'static str;
 
     /// The file under `Data/`, such as `Books.jsonl`.
@@ -304,7 +305,8 @@ pub trait TableLogic: Send + Sync + 'static {
     /// keeps none; a row sent is written whether or not this would keep it.
     /// The whole file then goes through `serialize`, which may order it as it
     /// likes. A write to a table that declares none replaces the file with
-    /// the rows it was sent, without reading it.
+    /// the rows it was sent, without reading it, unless it is below another
+    /// table.
     fn shows(&self, _row: &Self::Row, _ctx: &Context) -> bool {
         true
     }
@@ -1522,7 +1524,7 @@ mod tests {
     }
 
     #[test]
-    fn a_save_the_app_says_nothing_about_answers_as_it_always_did() {
+    fn a_save_the_app_says_nothing_about_carries_no_notice() {
         let dir = fixture::temp_dir();
         let body = format!(r#"{{"rows":[{}]}}"#, fixture::MOSS);
 
@@ -2077,8 +2079,7 @@ mod tests {
             v.as_object().unwrap().keys().cloned().collect()
         };
 
-        // The keys a table that leaves `overview` alone answered with before
-        // there were overviews.
+        // The keys a table that leaves `overview` alone answers with.
         assert_eq!(
             keys(Books.handle_get(&dir.context()).unwrap()),
             ["derived", "errors", "rows", "schema", "siblings", "version"]

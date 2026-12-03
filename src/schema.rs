@@ -326,7 +326,7 @@ impl RowLink {
 pub enum ColumnType {
     /// A single-line value.
     String,
-    /// A single-line value that grows to fill the row.
+    /// A single-line value of prose, which the page spell-checks.
     Text,
     /// A single-line value whose spacing is significant, so it is not trimmed.
     SpacedString,

@@ -25,8 +25,8 @@ import {
 export interface FormState {
   /** Whether the form is still on the page. */
   open: boolean;
-  /** Whether a save is in flight, which is what the one button is disabled
-   *  by. */
+  /** Whether a save is in flight, which is what the form's buttons are
+   *  disabled by. */
   saving: boolean;
   /** What the server said went wrong, shown beside the Save button. */
   failure: string | null;

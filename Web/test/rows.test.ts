@@ -809,7 +809,7 @@ describe("formatted numbers", () => {
     );
   });
 
-  test("are figures only on a number or a computed column", () => {
+  test("are figures only on a number, an amount or a computed column", () => {
     expect(isFigure(price)).toBe(true);
     expect(isFigure(total)).toBe(true);
     expect(isFigure(year)).toBe(false);
@@ -1183,6 +1183,8 @@ describe("an input event in a cell's box", () => {
   });
 });
 
+// ── Read-only cells ─────────────────────────────────────────────────────────
+
 describe("a read-only cell", () => {
   test("reads as the text a cell of its type reads as", () => {
     const readOnly = (column: Column): Column => ({ ...column, read_only: true });
@@ -1317,7 +1319,7 @@ describe("an amount cell", () => {
 
 describe("a table's row controls", () => {
   const link = { view: "book", args: {} };
-  test("are as wide as they always were where nothing is fixed", () => {
+  test("are as wide as what is drawn in them", () => {
     expect(rowControls({}, false)).toEqual({ handle: true, remove: true, link: false, width: 84 });
     expect(rowControls({ link }, false).width).toBe(136);
     expect(rowControls({}, true)).toEqual({ handle: false, remove: true, link: false, width: 52 });

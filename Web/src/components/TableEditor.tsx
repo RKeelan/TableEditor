@@ -304,7 +304,7 @@ interface First {
 
 /** One table on its page: its banner, its cards and sections, and its grid.
  *
- *  The first table is drawn as a page of one table always was, with the tables
+ *  The first table is drawn as a page of one table is, with the tables
  *  below it after its grid in the body it scrolls in. A table below is headed
  *  with its title where it asks to be, has its own cards and sections above
  *  it, and is as wide as its content, scrolling sideways in its own box where

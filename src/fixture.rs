@@ -6,7 +6,7 @@
 //! parameters and offers one whose options follow another's answer, and
 //! Shelf, which takes none; and a front page naming a view.
 //!
-//! `Plain` is the same tables with no views and no front page, for the checks
+//! `Plain` is Books alone, with no views and no front page, for the checks
 //! that an app which says nothing about either is described and opened as
 //! though neither existed. `Clashing` and `Straying` exist to be refused: one
 //! takes a reserved name, the other names a file outside the data directory.

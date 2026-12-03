@@ -6,28 +6,14 @@
 
 ## Commands
 
-Run from the repository root.
+Run from the repository root. The README's Commands section lists the build, format, lint, test and release commands, and which of them are CI gates. Two more are for developing the bundle:
 
-- `cargo build` — build the crate
-- `cargo fmt --all` — format
-- `cargo fmt --all -- --check` — format check (CI gate)
-- `cargo clippy --all-targets -- -D warnings` — lint (CI gate)
-- `cargo test --all-targets` — run tests
-- `cargo test --doc` — run the doctests, which `--all-targets` leaves out (CI gate)
-- `cargo clippy --no-default-features --all-targets -- -D warnings` — lint the file-format-only build (CI gate)
-- `cargo test --no-default-features` — test the file-format-only build (CI gate)
-- `bun install --cwd Web` — install the bundle's dependencies
-- `bun test --cwd Web` — test the bundle's helpers (CI gate)
-- `bun check --cwd Web` — type-check the bundle
-- `bun run --cwd Web build` — type-check and build, writing `assets/index.html` (CI gate)
-- `./Deploy.ps1` — install and build the bundle in one step
-- `./Release.ps1` — build, package, check the packaged page, and dry-run the publish (CI gate)
 - `cargo run --example library -- web --api-only` — the example consumer's API on 8791, for the dev server to proxy
 - `bun run --cwd Web dev` — the dev server: the bundle with hot reloading on 5173, proxying `/api` to 8791
 
 CI runs the Rust gates on Linux and the clippy and test gates on Windows, which is where the editor is used, the web gates on Linux, and the release dry run on Linux. The Rust jobs install no bun and build no bundle, so they prove the crate builds on a checkout that has never run it.
 
-The default `server` feature carries the editor; without it the crate is the JSONL codec and the error types. Anything added to a gated module, or to the public interface, has to hold up in both configurations, which is why both are gates.
+The default `server` feature carries the editor; without it the crate is the JSONL codec, the `amount` module and the error types. Anything added to a gated module, or to the public interface, has to hold up in both configurations, which is why both are gates.
 
 The bundle's logic that can be tested without a browser lives in `Web/src/lib`, and `Web/test` covers it. A rule about rows—what a cleared cell writes, how a new row starts, how a column sorts, what a deletion undoes to—belongs there rather than inside a component, so that it can be tested and so the README can describe one rule rather than several. There is no browser-side test harness: the components hold the parts that need a browser, and those are checked by driving the example.
 
@@ -40,7 +26,7 @@ All dependencies are pinned to exact versions (for example, `anyhow = "=1.0.104"
 Consumers depend on the published crate by exact version, matching that policy:
 
 ```toml
-table-editor = "=0.4.0"
+table-editor = "=0.9.9"
 ```
 
 For local work spanning this repository and a consumer, put a `[patch.crates-io]` stanza pointing at a sibling checkout in the consumer's `.cargo/config.toml`, which is gitignored because CI has no sibling checkout to point at.
@@ -49,7 +35,7 @@ The bundle's dependencies are pinned exactly too, in `Web/package.json`, and `We
 
 ## The bundle
 
-`assets/index.html` is a build artefact. It is not in the repository, it is gitignored, and `./Deploy.ps1` is the only thing that writes it: never hand-edit it. What ships it to a consumer is the published crate, which carries the page built at release.
+`assets/index.html` is a build artefact. It is not in the repository, it is gitignored, and the bundle's build is the only thing that writes it: never hand-edit it. What ships it to a consumer is the published crate, which carries the page built at release.
 
 `build.rs` embeds whichever page is there: the built bundle, or `assets/placeholder.html` with a `cargo:warning` where the bundle is absent. So a checkout with no bun passes every Rust gate, and a Rust change needs no JavaScript toolchain. Nothing that is published may carry the placeholder, which `./Release.ps1` enforces by reading the page out of the package.
 

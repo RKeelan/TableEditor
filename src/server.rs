@@ -61,7 +61,8 @@ pub struct ServerArgs {
     #[arg(long)]
     pub no_open: bool,
 
-    /// Shut down any server already running on the port and start a fresh one
+    /// Shut down this app's server on the port, or a table editor there that
+    /// does not name its app, and start a fresh one
     /// (e.g. to pick up a newly built binary). Without this, an existing server
     /// for this app is reused.
     #[arg(long)]

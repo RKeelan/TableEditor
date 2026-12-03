@@ -1505,9 +1505,9 @@ impl BranchDetail {
         held
     }
 
-    /// What a form asks before a book goes out. The four kinds of field are all
-    /// here, since this is the page the bundle's form controls are developed
-    /// against.
+    /// What a form asks before a book goes out. The four one-line kinds of field
+    /// are here, and the multi-line kind is on the Book page: these are the
+    /// pages the bundle's form controls are developed against.
     fn loan_form(title: &str) -> Form {
         Form::new("lend-a-book")
             .arg("title", title)
@@ -1669,8 +1669,8 @@ impl ViewLogic for BranchDetail {
         ))
     }
 
-    /// Which action was asked for. The router only lets through a name a
-    /// button on this page offers, so the arm at the end is unreachable; it is
+    /// Which action was asked for. `View::handle_action` lets through only
+    /// a name a button on this page offers, so the arm at the end is unreachable; it is
     /// written all the same, because a page with two actions on it decides
     /// between them here and that is what a consumer copies.
     fn act(

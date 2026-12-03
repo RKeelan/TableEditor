@@ -176,7 +176,8 @@ export function isUndoKey(
   );
 }
 
-/** What was said about the action known as `key`, if it was refused. */
+/** What was said about the action known as `key`, if it was refused, or that
+ *  the server did not answer, once the page has been fetched again. */
 export function failureOf(
   actions: readonly PendingAction[],
   key: string,

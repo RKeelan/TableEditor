@@ -22,6 +22,5 @@ Thumbs.db
 
 .claude/settings.local.json
 
-# Local Cargo configuration, where a [patch] stanza points a consumer's git
-# dependency at this checkout. CI has no sibling checkout to point at.
+# Local Cargo configuration.
 .cargo/config.toml

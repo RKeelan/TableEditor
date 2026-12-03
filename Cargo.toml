@@ -48,7 +48,8 @@ required-features = ["server"]
 [features]
 default = ["server"]
 # The HTTP server, the launcher, the schema, and the embedded browser bundle.
-# Without it the crate is the JSONL codec and the error types alone.
+# Without it the crate is the JSONL codec, the `amount` module and the error
+# types alone.
 server = ["dep:anyhow", "dep:clap", "dep:tiny_http", "dep:windows-sys"]
 
 [dependencies]

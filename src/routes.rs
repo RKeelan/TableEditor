@@ -42,10 +42,10 @@ const TEXT: &str = "text/plain; charset=utf-8";
 /// may keep them for a week rather than asking on every page load.
 const ICON_CACHE: &str = "public, max-age=604800";
 
-/// The path segments the editor takes for itself, which no table and no view
+/// The path segments the editor takes for itself, which no table, view or link
 /// may use as a name. `app`, `health` and `shutdown` are the control
 /// endpoints; `views` is the prefix a view is reached under; `derive` is the
-/// suffix a table's third endpoint takes; `stop` is the subcommand clap reads
+/// name of one of a table's endpoints; `stop` is the subcommand clap reads
 /// before the positional name; and the rest are the files of an app's icon,
 /// served at the root.
 pub(crate) const RESERVED_NAMES: [&str; 13] = [
@@ -354,12 +354,12 @@ fn action(method: &Method, endpoint: Endpoint) -> Option<Action> {
     }
 }
 
-/// Route a table request to its read, write, or derive handler, reading the
-/// request body where one is expected. The method is checked before the
+/// Route a table request to its read, write, derive or version handler, reading
+/// the request body where one is expected. The method is checked before the
 /// `Data/` directory is resolved, so a wrong method is a 405 whether or not
 /// there is a data directory to serve from.
 ///
-/// A write is the one of the three the app's hooks are called around.
+/// A write is the one of the four the app's hooks are called around.
 fn dispatch(
     request: &mut Request,
     method: &Method,
@@ -386,7 +386,7 @@ fn dispatch(
     serve_table(action, route.table, app, ctx, &body)
 }
 
-/// Answer one table's read, write or derive through `ctx`, which carries the
+/// Answer one table's read, write, derive or version through `ctx`, which carries the
 /// arguments the request was asked with. The table is placed on its page, and
 /// a write or a derive first has the context see the rows the body carries
 /// alongside for the other tables there.

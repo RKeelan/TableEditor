@@ -8,9 +8,10 @@
 //! API under `/api`.
 //!
 //! The API is `GET /api/app` for the shell (the app's name and its tables) and
-//! three endpoints per table: `GET /api/<table>` reads, `PUT /api/<table>`
-//! writes, and `POST /api/<table>/derive` validates and derives without
-//! writing; both of the last two stamp the fields an edit implies through
+//! four endpoints per table: `GET /api/<table>` reads, `PUT /api/<table>`
+//! writes, `POST /api/<table>/derive` validates and derives without
+//! writing, and `GET /api/<table>/version` says which version the file is at.
+//! A write and a derive stamp the fields an edit implies through
 //! [`TableLogic::stamp`], told which fields were typed into by [`Edits`]. A
 //! view is `GET /api/views/<view>`, and what one of its buttons
 //! writes is `POST /api/views/<view>/actions/<name>`. `GET /api/health` and

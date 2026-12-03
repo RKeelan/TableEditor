@@ -14,9 +14,10 @@
 //! writes. The button is on the page, the form is described beside it, and what
 //! it writes is [`ViewLogic::act`]'s to do—through the same [`Context`] a table
 //! writes through, so the file's bytes and ordering rules hold. An action is
-//! only reachable where the page being looked at offers it: the router renders
-//! the view and refuses anything no button on that page offers, both the name
-//! and the arguments the button's own form carries.
+//! only reachable where the page being looked at offers it:
+//! [`View::handle_action`] renders the view and refuses anything no button on
+//! that page offers, both the name and the arguments the button's own form
+//! carries.
 
 use std::collections::BTreeMap;
 
@@ -509,9 +510,9 @@ pub trait ViewLogic: Send + Sync + 'static {
     /// The sentence is shown to the reader and the page is then fetched again,
     /// so an action says what it did and never what the page should now show.
     ///
-    /// A view with no buttons that write implements none of this. The router
-    /// refuses an action no button on the page offers, so the default is
-    /// reached only where that check itself has gone wrong.
+    /// A view with no buttons that write implements none of this.
+    /// [`View::handle_action`] refuses an action no button on the page offers,
+    /// so the default is reached only where that check itself has gone wrong.
     fn act(
         &self,
         name: &str,
@@ -526,8 +527,9 @@ pub trait ViewLogic: Send + Sync + 'static {
 }
 
 /// The object-safe façade the router dispatches through, as [`crate::Table`]
-/// is for tables. A blanket implementation covers every [`ViewLogic`], so
-/// nothing outside this module implements it.
+/// is for tables. A type implementing [`ViewLogic`] gets it from a blanket
+/// implementation, and a wrapper that does not implement `ViewLogic` may
+/// implement it itself.
 pub trait View: Send + Sync {
     /// The route segment, from [`ViewLogic::name`].
     fn route(&self) -> &'static str;
@@ -1258,7 +1260,7 @@ mod tests {
         }
 
         let dir = fixture::temp_dir();
-        // The router's own check comes first, so the default `act` is reached
+        // `View::handle_action` checks first, so the default `act` is reached
         // only by calling it.
         let refused = Plain
             .act("lend", &fields(&[]), &ViewArgs::default(), &dir.context())

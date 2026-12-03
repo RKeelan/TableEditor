@@ -20,7 +20,7 @@
 
 .EXAMPLE
     ./Release.ps1
-    Build, package, check, and dry-run. Changes nothing outside target/.
+    Build, package, check, and dry-run. Changes no tracked file.
 
 .EXAMPLE
     ./Release.ps1 -Publish

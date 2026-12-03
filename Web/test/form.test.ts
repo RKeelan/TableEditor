@@ -54,7 +54,7 @@ describe("a form's state", () => {
     expect(TYPING).toEqual({ open: true, saving: false, failure: null });
   });
 
-  test("disables its one button while a save is on its way", () => {
+  test("disables the form's buttons while a save is on its way", () => {
     expect(SAVING).toEqual({ open: true, saving: true, failure: null });
   });
 

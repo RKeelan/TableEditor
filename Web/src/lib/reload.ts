@@ -5,8 +5,7 @@
 // where one has moved, but only while doing so can take nothing from the
 // reader. A page with work it has not written, or a reader in the middle of
 // something, is left alone: nothing changes under the reader while they are
-// working, and where the file did change, the next write is refused as it
-// always was.
+// working, and where the file did change, the next write is refused.
 
 import type { SaveState } from "./save";
 

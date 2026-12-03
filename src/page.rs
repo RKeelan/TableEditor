@@ -391,9 +391,9 @@ impl Detail {
     /// Every action a button on this page offers, with the arguments the
     /// button's own form carries.
     ///
-    /// The router checks a posted action against these, so an action is only
-    /// reachable where the page being looked at offers it, and only about the
-    /// row the button was built for.
+    /// `View::handle_action` checks a posted action against these, so an
+    /// action is only reachable where the page being looked at offers it, and
+    /// only about the row the button was built for.
     pub(crate) fn actions(&self) -> impl Iterator<Item = (&str, &BTreeMap<String, String>)> {
         self.sections
             .iter()
@@ -774,7 +774,7 @@ impl Field {
         Self::of_kind(key, label, FieldKind::Number)
     }
 
-    /// A date, asked for as `YYYY-MM-DD`.
+    /// A date, whose default and answer are `YYYY-MM-DD`.
     pub fn date(key: impl Into<String>, label: impl Into<String>) -> Self {
         Self::of_kind(key, label, FieldKind::Date)
     }

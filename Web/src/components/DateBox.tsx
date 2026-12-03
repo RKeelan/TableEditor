@@ -26,9 +26,10 @@ interface DateBoxProps {
   /** The text box's accessible name, where no `<label>` gives it one. */
   ariaLabel?: string;
   id?: string;
-  /** What the box's tooltip says at displayText. */
+  /** What the box's tooltip says when the box is not being typed into. */
   title?: string;
-  /** Whether what the box reads at displayText is already marked by its cell. */
+  /** Whether what the box reads when it is not being typed into is already
+   *  marked by its cell. */
   marked?: boolean;
   /** The classes of the box and its button together: their width. */
   className?: string;
@@ -73,8 +74,8 @@ export function DateBox({
   onEdit,
   onMark = () => {},
 }: DateBoxProps) {
-  // What is being typed, shown in place of `displayText` until the box is left; null
-  // at displayText.
+  // What is being typed, shown in place of `displayText` until the box is left;
+  // null when the box is not being typed into.
   const [typed, setTyped] = useState<string | null>(null);
   const text = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);

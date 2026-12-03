@@ -90,7 +90,7 @@ export function MultilineField({
           wrap={open ? "soft" : "off"}
           onChange={(e) => onChange(e.target.value)}
           // A value typed over itself in one keystroke fires no change event,
-          // and still counts as an edit; see typedInto in TableEditor.
+          // and still counts as an edit; see typedInto in parts.tsx.
           onInput={(e) => onChange(e.currentTarget.value)}
           onFocus={() => {
             setOpen(true);

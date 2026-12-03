@@ -34,8 +34,8 @@ const PANEL_WIDTH = 288;
  *
  *  The panel is rendered into the document body rather than into the cell,
  *  because the cell lives in a pane that scrolls in both directions and would
- *  otherwise clip it — which on a narrow screen put the Add button out of
- *  reach. It is placed against the trigger and then pushed back inside the
+ *  otherwise clip it, and on a narrow screen put the Add button out of reach.
+ *  It is placed against the trigger and then pushed back inside the
  *  viewport if it would hang off any edge. */
 export function MapCell({ column, row, error, onSet, onRemove }: Props) {
   const [open, setOpen] = useState(false);

@@ -118,7 +118,7 @@ async function asJson<T>(res: Response): Promise<T> {
 }
 
 /** A query string carrying a page's arguments, or nothing where there are
- *  none, so a page with no parameters asks the address it always did. */
+ *  none, so a page with no parameters asks the bare address. */
 export function querySuffix(args: Record<string, string>): string {
   const query = new URLSearchParams(args).toString();
   return query === "" ? "" : `?${query}`;
