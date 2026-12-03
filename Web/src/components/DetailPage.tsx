@@ -696,7 +696,7 @@ function FormBlock({
         actionArgs(forms.args, form.args),
         values,
       );
-      drafts.written(key, form.fields, values);
+      drafts.written(key, form.fields, held);
       forms.onSettle(sentBy, WRITTEN);
       forms.onWrote(written.confirmation);
     } catch (e) {

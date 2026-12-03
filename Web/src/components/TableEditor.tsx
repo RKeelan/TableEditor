@@ -1453,7 +1453,7 @@ function Cell({
 
   if (column.type === "date") {
     return (
-      <td {...attrs} className={tdCls}>
+      <td {...attrs} className={tdCls} style={tdStyle}>
         <DateBox
           stored={value}
           displayText={cellText(column, row, derived)}
@@ -1508,7 +1508,7 @@ function Cell({
         ? String(value)
         : "";
     return (
-      <td {...attrs} className={tdCls}>
+      <td {...attrs} className={tdCls} style={tdStyle}>
         <select
           value={shown}
           onChange={(e) => {
@@ -1533,7 +1533,7 @@ function Cell({
     const shown = value == null ? "" : String(value);
     const options = selectOptions(column, row);
     return (
-      <td {...attrs} className={tdCls}>
+      <td {...attrs} className={tdCls} style={tdStyle}>
         <select
           value={shown}
           onChange={(e) => onCell(entry.id, column, e.target.value)}
@@ -1609,7 +1609,7 @@ function Cell({
     // never applies to what is not a number.
     const shown = boxText(column, row);
     return (
-      <td {...attrs} className={tdCls}>
+      <td {...attrs} className={tdCls} style={tdStyle}>
         <input
           type={mismatched ? "text" : "number"}
           step={column.int_only ? 1 : "any"}
@@ -1651,6 +1651,7 @@ function Cell({
           (sticky ? " focus-within:z-[15]" : "") +
           (extra && !mismatched ? " cell-mismatch" : "")
         }
+        style={tdStyle}
       >
         <span className="flex items-center gap-1">
           <MultilineField
@@ -1686,7 +1687,7 @@ function Cell({
   // string, text, and spaced-string all edit as one line of text.
   const shown = boxText(column, row);
   return (
-    <td {...attrs} className={tdCls}>
+    <td {...attrs} className={tdCls} style={tdStyle}>
       <span className="flex items-center gap-1">
         <input
           type="text"

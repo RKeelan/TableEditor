@@ -324,7 +324,8 @@ impl Server {
             for key in table.param_keys(&Context::new(".")).unwrap_or_default() {
                 assert!(
                     !RESERVED_PARAM_KEYS.contains(&key.as_str()),
-                    "table \"{}\" has a parameter keyed \"{key}\"; the address uses that word                      to say which page it is on",
+                    "table \"{}\" has a parameter keyed \"{key}\"; the address uses that word \
+                     to say which page it is on",
                     table.route()
                 );
             }

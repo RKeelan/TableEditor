@@ -274,7 +274,10 @@ fn decode(raw: &str) -> String {
                 i += 1;
             }
             b'%' if i + 2 < bytes.len() => {
-                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
+                // Checked first, since from_str_radix also takes a leading `+`.
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3])
+                    .ok()
+                    .filter(|h| h.bytes().all(|b| b.is_ascii_hexdigit()));
                 match hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
                     Some(byte) => {
                         out.push(byte);
@@ -958,11 +961,12 @@ mod tests {
 
     #[test]
     fn an_odd_query_string_is_read_rather_than_refused() {
-        let args = parse_query("/v?flag&empty=&half=%zz&trailing=%2");
+        let args = parse_query("/v?flag&empty=&half=%zz&signed=100%+1&trailing=%2");
         assert_eq!(args.get("flag").unwrap(), "");
         assert_eq!(args.get("empty").unwrap(), "");
         // A percent that is not two hex digits is the character it is.
         assert_eq!(args.get("half").unwrap(), "%zz");
+        assert_eq!(args.get("signed").unwrap(), "100% 1");
         assert_eq!(args.get("trailing").unwrap(), "%2");
     }
 

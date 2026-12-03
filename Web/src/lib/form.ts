@@ -337,16 +337,16 @@ export class Drafts {
     }
   }
 
-  /** Forget a form's draft once what it held has been written. A draft typed
-   *  since, into the same form opened again while the save was on its way, is
-   *  not what was written, and is kept. */
-  written(
-    key: string,
-    fields: readonly FormField[],
-    values: Record<string, string>,
-  ): void {
+  /** Forget a form's draft once `saved`, what the form held when it was saved,
+   *  has been written. What is kept is either the values written or, where the
+   *  form was reset and saved, what the reset replaced. A draft typed since,
+   *  into the same form opened again while the save was on its way, is
+   *  neither, and is kept. */
+  written(key: string, fields: readonly FormField[], saved: Editing): void {
     const kept = this.kept.get(key);
-    if (kept !== undefined && !isEdited(fields, kept.values, values)) {
+    if (kept === undefined) return;
+    const done = [saved.values, ...(saved.undo === null ? [] : [saved.undo.values])];
+    if (done.some((values) => !isEdited(fields, kept.values, values))) {
       this.kept.delete(key);
     }
   }

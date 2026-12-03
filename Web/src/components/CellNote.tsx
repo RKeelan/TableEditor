@@ -49,14 +49,15 @@ export function useCellNote({
     timer: null,
     opened: false,
   });
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // React has cleared the ref by the time an unmount cleanup runs.
+    const mounted = cell.current;
+    return () => {
       clearTimeout(press.current.timer ?? undefined);
       // A note whose cell has gone is shut with it.
-      if (cell.current && isEditingNote(cell.current)) hideNote(cell.current);
-    },
-    [],
-  );
+      if (mounted && isEditingNote(mounted)) hideNote(mounted);
+    };
+  }, []);
 
   const notesOf = schema?.notes_in !== undefined && column.notes === true ? schema : null;
   const takesNotes = notesOf !== null;

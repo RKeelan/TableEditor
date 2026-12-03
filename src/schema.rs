@@ -190,7 +190,8 @@ impl Schema {
             for (param, field) in link.args() {
                 if !self.has_column(field) {
                     return Err(ApiError::server(format!(
-                        "table \"{}\" links its rows to the view \"{}\" with \"{param}\" taken                          from the field \"{field}\", which is none of the table's columns",
+                        "table \"{}\" links its rows to the view \"{}\" with \"{param}\" taken \
+                         from the field \"{field}\", which is none of the table's columns",
                         self.table,
                         link.view()
                     )));

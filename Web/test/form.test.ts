@@ -429,9 +429,19 @@ describe("what is kept of a form shut without saving", () => {
 
   test("is forgotten once what it held has been written", () => {
     const drafts = new Drafts();
-    const values = { letter: "Dear Ms Larkin,", days: "21" };
-    drafts.keep(key, fields, typed(values));
-    drafts.written(key, fields, values);
+    const held = typed({ letter: "Dear Ms Larkin,", days: "21" });
+    drafts.keep(key, fields, held);
+    drafts.written(key, fields, held);
+    expect(drafts.opening(key, fields).values).toEqual(start);
+  });
+
+  test("is forgotten once a reset of it has been written", () => {
+    // Nothing is kept of the reset itself, so what is still kept is the draft
+    // the reset replaced.
+    const drafts = new Drafts();
+    const held = typed({ letter: "Dear Ms Larkin,", days: "21" });
+    drafts.keep(key, fields, held);
+    drafts.written(key, fields, reset(held, start));
     expect(drafts.opening(key, fields).values).toEqual(start);
   });
 
@@ -440,7 +450,7 @@ describe("what is kept of a form shut without saving", () => {
     // into: the save that lands wrote the first draft, not the second.
     const drafts = new Drafts();
     drafts.keep(key, fields, typed({ letter: "Second draft", days: "21" }));
-    drafts.written(key, fields, { letter: "First draft", days: "21" });
+    drafts.written(key, fields, typed({ letter: "First draft", days: "21" }));
     expect(drafts.opening(key, fields).values.letter).toBe("Second draft");
   });
 
