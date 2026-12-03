@@ -17,7 +17,7 @@ use serde::Serialize;
 
 use crate::error::ApiError;
 use crate::page::{Card, Section};
-use crate::schema::Schema;
+use crate::schema::{Schema, is_false};
 
 /// What the page shows about a table's rows taken together: the headings of
 /// its groups, a footer, and cards and sections above it. Rebuilt with every
@@ -38,10 +38,6 @@ pub struct Overview {
     /// sections before it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     section_rows: Vec<usize>,
-}
-
-fn is_false(value: &bool) -> bool {
-    !*value
 }
 
 impl Overview {

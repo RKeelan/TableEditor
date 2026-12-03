@@ -59,7 +59,7 @@ import {
 } from "../lib/view";
 import { CopyButton } from "./CopyButton";
 import { DateBox } from "./DateBox";
-import { OutsideLink, PageLink, StatusWord } from "./parts";
+import { OutsideLink, PageLink, StatusWord, findLanding } from "./parts";
 import { SidePanel } from "./SidePanel";
 
 /** Where the page has room for two columns beside each other. Below it there
@@ -164,12 +164,7 @@ export function DetailPage({
    *  still on the page: see `landing`. */
   const land = (place: Place) => {
     const found = landing(detail, place);
-    const target =
-      "mark" in found
-        ? [...document.querySelectorAll<HTMLElement>("[data-landing]")].find(
-            (el) => el.dataset.landing === found.mark,
-          )
-        : undefined;
+    const target = "mark" in found ? findLanding(found.mark) : undefined;
     (target ?? heading.current)?.focus();
   };
 

@@ -15,11 +15,14 @@
 
 #![cfg(feature = "server")]
 
+mod common;
+
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::net::{Ipv4Addr, TcpListener};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+use common::{came_up, free_port};
 use serde::{Deserialize, Serialize};
 use table_editor::{
     ApiError, App, Column, Context, Schema, Server, ServerArgs, ServerCommand, Table, TableLogic,
@@ -403,34 +406,6 @@ fn spawn_child(test: &str, health: Option<&str>) -> (Spawned, u16) {
 
     assert!(came_up(port), "the test server did not come up on {port}");
     (child, port)
-}
-
-/// A port nothing was listening on a moment ago, found by a listener that is
-/// gone before the port is used, so something else can take the port in
-/// between.
-///
-/// A process that another thread is starting can also hold the listener for a
-/// moment: on Unix a child is a copy of this process, holding every
-/// descriptor this one had open, until it replaces itself with the program it
-/// runs. A connection to the port in that window is accepted by a listener
-/// that nothing is serving, and one made after it is refused, whatever the
-/// server that was meant to have the port has done. A test that uses a port
-/// from here has to allow for that; the servers the stop tests drive choose
-/// their own instead.
-fn free_port() -> u16 {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-    listener.local_addr().unwrap().port()
-}
-
-fn came_up(port: u16) -> bool {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while Instant::now() < deadline {
-        if TcpStream::connect(SocketAddr::from((Ipv4Addr::LOCALHOST, port))).is_ok() {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    false
 }
 
 fn wait_for_exit(child: &mut Spawned) -> std::process::ExitStatus {

@@ -20,11 +20,7 @@ use std::fmt;
 use serde::Serialize;
 
 use crate::error::ApiError;
-use crate::schema::{Column, Format, SelectOption};
-
-fn is_false(value: &bool) -> bool {
-    !*value
-}
+use crate::schema::{Column, Format, SelectOption, is_false};
 
 // ── Tables of rows ──────────────────────────────────────────────────────────
 

@@ -594,7 +594,8 @@ export function isBlankCell(
   return cellText(column, row, derived) === "";
 }
 
-/** Compare two rows by one column, ascending, with blanks last.
+/** Compare two rows by one column, ascending. Neither cell may be blank:
+ *  where a blank goes is for `visibleIndices` to say.
  *
  *  What is compared is the value the cell shows, which for a computed column
  *  is the derived value. Two genuine numbers compare numerically, so a
@@ -610,10 +611,6 @@ export function compareByColumn(
   a: { row: Row; derived: Derived },
   b: { row: Row; derived: Derived },
 ): number {
-  const blankA = isBlankCell(column, a.row, a.derived);
-  const blankB = isBlankCell(column, b.row, b.derived);
-  if (blankA || blankB) return blankA === blankB ? 0 : blankA ? 1 : -1;
-
   const left =
     column.type === "amount"
       ? cellFigure(column, a.row, a.derived)

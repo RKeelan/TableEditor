@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::context::Context;
 use crate::error::ApiError;
 use crate::page::{Card, CardGroup, Detail, Section};
-use crate::schema::SelectOption;
+use crate::schema::{SelectOption, is_false};
 use crate::table::{By, join_sentences, told};
 
 /// One control at the top of a view.
@@ -42,10 +42,6 @@ pub struct Param {
     default: Option<String>,
     #[serde(skip_serializing_if = "is_false")]
     hidden: bool,
-}
-
-fn is_false(value: &bool) -> bool {
-    !*value
 }
 
 /// How a parameter is asked for. It is the `type` the payload carries and
@@ -593,25 +589,14 @@ impl<V: ViewLogic> View for V {
         query: &BTreeMap<String, String>,
         ctx: &Context,
     ) -> Result<String, ApiError> {
-        // The parameters are built from what was asked, so that one may depend
-        // on another; what was asked is then settled against them.
-        let params = self.params(ctx, &ViewArgs::from_query(query))?;
-        let args = ViewArgs::resolve(query, &params);
-        let data = self.render(&args, ctx)?;
-        data.one_body(self.name())?;
-        data.no_form_answers_a_parameter(self.name(), &params)?;
+        let (params, args, data) = settle(self, query, ctx)?;
 
         serde_json::to_string(&ViewPayload {
             view: self.name(),
             title: self.title(),
             params,
             args,
-            note: data.note,
-            cards: data.cards,
-            dock_cards: data.dock_cards,
-            sections: data.sections,
-            groups: data.groups,
-            detail: data.detail,
+            data,
         })
         .map_err(|e| ApiError::server(e.to_string()))
     }
@@ -642,6 +627,23 @@ impl<V: ViewLogic> View for V {
     }
 }
 
+/// A view's parameters, what `query` settled to against them, and the page
+/// rendered from that, refused where it is not one the browser can draw.
+fn settle<V: ViewLogic>(
+    view: &V,
+    query: &BTreeMap<String, String>,
+    ctx: &Context,
+) -> Result<(Vec<Param>, ViewArgs, ViewData), ApiError> {
+    // The parameters are built from what was asked, so that one may depend on
+    // another; what was asked is then settled against them.
+    let params = view.params(ctx, &ViewArgs::from_query(query))?;
+    let args = ViewArgs::resolve(query, &params);
+    let page = view.render(&args, ctx)?;
+    page.one_body(view.name())?;
+    page.no_form_answers_a_parameter(view.name(), &params)?;
+    Ok((params, args, page))
+}
+
 /// An action, up to what the app is told of it: the post checked against the
 /// page, and the sentence `act` answered with.
 fn act_on<V: ViewLogic>(
@@ -654,17 +656,12 @@ fn act_on<V: ViewLogic>(
     let request: ActionRequest = serde_json::from_str(body)
         .map_err(|e| ApiError::bad_request(format!("invalid request body: {e}")))?;
 
-    let params = view.params(ctx, &ViewArgs::from_query(query))?;
-    let args = ViewArgs::resolve(query, &params);
-
     // What the page offers is what may be written. The page is rendered from
     // the arguments the action was asked with, through the context the write
     // will go through, so what is checked is the page the reader was looking
     // at: a button that is disabled, or that belongs to some other row, offers
     // nothing.
-    let page = view.render(&args, ctx)?;
-    page.one_body(view.name())?;
-    page.no_form_answers_a_parameter(view.name(), &params)?;
+    let (_, args, page) = settle(view, query, ctx)?;
     if !page.offers(name, &args) {
         return Err(ApiError::new(
             404,
@@ -687,17 +684,8 @@ struct ViewPayload<'a> {
     title: &'a str,
     params: Vec<Param>,
     args: ViewArgs,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    note: Option<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    cards: Vec<Card>,
-    #[serde(skip_serializing_if = "is_false")]
-    dock_cards: bool,
-    sections: Vec<Section>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    groups: Vec<CardGroup>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    detail: Option<Detail>,
+    #[serde(flatten)]
+    data: ViewData,
 }
 
 /// The body of `POST /api/views/<view>/actions/<name>`: what the form was

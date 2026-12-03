@@ -1087,7 +1087,8 @@ pub struct FromRows {
     pub separator: String,
 }
 
-fn is_false(value: &bool) -> bool {
+/// Whether a flag is off, which is when it is left out of the JSON.
+pub(crate) fn is_false(value: &bool) -> bool {
     !*value
 }
 

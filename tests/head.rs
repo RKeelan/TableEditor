@@ -10,11 +10,13 @@
 
 #![cfg(feature = "server")]
 
-use std::io::{Read, Write};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
-use std::thread;
-use std::time::{Duration, Instant};
+mod common;
 
+use std::io::{Read, Write};
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::thread;
+
+use common::{free_port, wait_until_up};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use table_editor::{
@@ -204,23 +206,6 @@ fn serve(app: Library) -> u16 {
     });
     wait_until_up(port);
     port
-}
-
-/// A port nothing is listening on, freed again before the server binds it.
-fn free_port() -> u16 {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-    listener.local_addr().unwrap().port()
-}
-
-fn wait_until_up(port: u16) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < deadline {
-        if TcpStream::connect(SocketAddr::from((Ipv4Addr::LOCALHOST, port))).is_ok() {
-            return;
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
-    panic!("server did not start on port {port}");
 }
 
 /// One `GET` over HTTP/1.0, returning the status code, the headers lower-cased,

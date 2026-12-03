@@ -10,7 +10,7 @@ import {
   openPicker,
   pickerDay,
 } from "../lib/dates";
-import { typedInto } from "./parts";
+import { selectOnFocus, typedInto } from "./parts";
 
 interface DateBoxProps {
   /** The stored value, whatever it is, which the calendar opens on where it
@@ -100,12 +100,7 @@ export function DateBox({
         value={shown}
         onFocus={(e) => {
           setTyped(displayText);
-          // On the next tick, so the click that focused the box does not put
-          // the caret where it landed and undo the selection.
-          const box = e.currentTarget;
-          setTimeout(() => {
-            if (document.activeElement === box) box.select();
-          }, 0);
+          selectOnFocus(e.currentTarget);
         }}
         {...typedInto<HTMLInputElement>(
           shown,

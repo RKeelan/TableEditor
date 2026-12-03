@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { type Column, type Row, optionLabel } from "../lib/schema";
 import { cellMismatch, chipStyle, chipValueStyle, chipsFor, listItems } from "../lib/rows";
 import { hideNote, isEditingNote } from "./NotePopover";
+import { usePanelPlacement } from "./usePanelPlacement";
 
 interface Props {
   column: Column;
@@ -13,13 +14,6 @@ interface Props {
   onItems: (column: Column, items: readonly string[]) => void;
 }
 
-/** Where the panel sits: beside the cell it belongs to, but always on screen. */
-interface Placement {
-  left: number;
-  top: number;
-}
-
-const MARGIN = 8;
 const PANEL_WIDTH = 256;
 
 /** A list cell: one chip per item, and a panel to add and remove them. An item
@@ -30,12 +24,12 @@ const PANEL_WIDTH = 256;
  *  is: the cell lives in a pane that scrolls in both directions and would
  *  otherwise clip it. */
 export function ListCell({ column, row, cell, onItems }: Props) {
-  const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<Placement | null>(null);
+  const { open, setOpen, place, trigger, panel } = usePanelPlacement(
+    PANEL_WIDTH,
+    200,
+    "select, input",
+  );
   const [typed, setTyped] = useState("");
-
-  const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
 
   const mismatched = cellMismatch(column, row);
   const items = listItems(row[column.field]);
@@ -47,56 +41,6 @@ export function ListCell({ column, row, cell, onItems }: Props) {
 
   // One panel is open at a time, so one id serves it.
   const listId = "list-item-options";
-
-  const position = useCallback(() => {
-    const anchor = trigger.current?.getBoundingClientRect();
-    if (!anchor) return;
-    const height = panel.current?.offsetHeight ?? 200;
-    const width = panel.current?.offsetWidth ?? PANEL_WIDTH;
-    const left = Math.max(MARGIN, Math.min(anchor.left, window.innerWidth - width - MARGIN));
-    // Below the cell where it fits, above it where it does not.
-    const below = anchor.bottom + 4;
-    const top =
-      below + height + MARGIN > window.innerHeight
-        ? Math.max(MARGIN, anchor.top - height - 4)
-        : below;
-    setPlace({ left, top });
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    position();
-  }, [open, position]);
-
-  // Focus follows the placement rather than the opening: the panel is hidden
-  // until it has been measured, and nothing hidden can take focus.
-  useEffect(() => {
-    if (!open || !place) return;
-    panel.current
-      ?.querySelector<HTMLElement>("select, input")
-      ?.focus({ preventScroll: true });
-    // Only when it opens, not on every reposition.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, place !== null]);
-
-  useEffect(() => {
-    if (!open) return;
-    const reposition = () => position();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        trigger.current?.focus();
-      }
-    };
-    window.addEventListener("resize", reposition);
-    window.addEventListener("scroll", reposition, true);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition, true);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, position]);
 
   const add = (item: string) => {
     const trimmed = item.trim();

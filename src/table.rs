@@ -556,16 +556,10 @@ pub trait Table: Send + Sync {
     /// The view each row links into, from [`TableLogic::link`].
     fn row_link(&self) -> Option<RowLink>;
 
-    /// The keys of the parameters this table declares, from
-    /// [`TableLogic::params`], which the server checks against the ones the
-    /// address itself uses. The default is none, so a wrapper around another
-    /// table that does not forward this goes unchecked.
-    fn param_keys(&self, _ctx: &Context) -> Result<Vec<String>, ApiError> {
-        Ok(Vec::new())
-    }
-
     /// The parameters this table declares, from [`TableLogic::params`],
-    /// which are its page's where tables are below it. The default is none.
+    /// which are its page's where tables are below it. The server checks their
+    /// keys against the ones the address itself uses. The default is none, so a
+    /// wrapper around another table that does not forward this goes unchecked.
     fn controls(&self, _ctx: &Context) -> Result<Vec<Param>, ApiError> {
         Ok(Vec::new())
     }
@@ -642,14 +636,6 @@ impl<T: TableLogic> Table for T {
 
     fn row_link(&self) -> Option<RowLink> {
         self.link()
-    }
-
-    fn param_keys(&self, ctx: &Context) -> Result<Vec<String>, ApiError> {
-        Ok(self
-            .params(ctx)?
-            .iter()
-            .map(|param| param.key().to_string())
-            .collect())
     }
 
     fn controls(&self, ctx: &Context) -> Result<Vec<Param>, ApiError> {

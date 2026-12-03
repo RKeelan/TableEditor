@@ -81,7 +81,7 @@ import { ListCell } from "./ListCell";
 import { MapCell } from "./MapCell";
 import { MultilineField } from "./MultilineField";
 import { ParamControl } from "./ParamControl";
-import { typedInto } from "./parts";
+import { selectOnFocus, typedInto } from "./parts";
 import { SpeakButton } from "./SpeakButton";
 import { CardDock, Summary } from "./Summary";
 import { useAutoReload } from "./useAutoReload";
@@ -1785,12 +1785,7 @@ function NumberField({
         value={shown}
         onFocus={(e) => {
           setTyped(value === null ? "" : editText(value, format));
-          // On the next tick, so the click that focused the box does not put
-          // the caret where it landed and undo the selection.
-          const box = e.currentTarget;
-          setTimeout(() => {
-            if (document.activeElement === box) box.select();
-          }, 0);
+          selectOnFocus(e.currentTarget);
         }}
         {...typedInto<HTMLInputElement>(
           shown,
@@ -1907,12 +1902,7 @@ function AmountField({
           value={text}
           onFocus={(e) => {
             setTyped(editText);
-            // On the next tick, so the click that focused the box does not put
-            // the caret where it landed and undo the selection.
-            const box = e.currentTarget;
-            setTimeout(() => {
-              if (document.activeElement === box) box.select();
-            }, 0);
+            selectOnFocus(e.currentTarget);
           }}
           {...typedInto<HTMLInputElement>(
             text,

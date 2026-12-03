@@ -6,6 +6,7 @@ import {
   pausesTimers,
   pendingActions,
 } from "../lib/pending";
+import { findLanding } from "./parts";
 
 /** Whether a key press belongs to something the reader is typing into, whose
  *  own undo it is. */
@@ -23,9 +24,7 @@ function isTyping(target: EventTarget | null): boolean {
  *  `flushSync` waits for. */
 function removeAndLand(action: PendingAction) {
   flushSync(() => pendingActions.remove(action.id));
-  const button = [
-    ...document.querySelectorAll<HTMLElement>("[data-landing]"),
-  ].find((el) => el.dataset.landing === action.mark);
+  const button = findLanding(action.mark);
   if (button !== undefined) {
     button.focus();
     return;

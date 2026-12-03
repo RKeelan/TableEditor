@@ -43,6 +43,13 @@ import { apiRoot, rowsBody } from "../src/lib/api";
 import { viewCellText } from "../src/lib/view";
 import { toEntries, visibleIndices } from "../src/lib/entries";
 
+/** The order a table sorted ascending by `column` draws its rows in. */
+const sorted = (column: Column, rows: readonly Row[], derived: readonly unknown[]) =>
+  visibleIndices(toEntries(rows), derived, [column], parseFilter("", [column]), {
+    field: column.field,
+    direction: "asc",
+  });
+
 const title: Column = { field: "title", label: "Title", type: "string" };
 const notes: Column = { field: "notes", label: "Notes", type: "text", wide: true };
 const call: Column = { field: "call", label: "Call", type: "spaced-string" };
@@ -403,16 +410,7 @@ describe("sorting", () => {
     });
   });
 
-  const by = (column: Column) =>
-    [0, 1, 2]
-      .slice()
-      .sort((i, j) =>
-        compareByColumn(
-          column,
-          { row: rows[i], derived: derived[i] },
-          { row: rows[j], derived: derived[j] },
-        ),
-      );
+  const by = (column: Column) => sorted(column, rows, derived);
 
   test("orders numbers numerically and puts blanks last", () => {
     expect(by(year)).toEqual([0, 1, 2]);
@@ -430,26 +428,11 @@ describe("sorting", () => {
 
   test("orders a mismatched value where it is shown, not last", () => {
     const mixed = [{ year: 2003 }, { year: "1994" }, {}];
-    const order = [0, 1, 2]
-      .slice()
-      .sort((i, j) =>
-        compareByColumn(
-          year,
-          { row: mixed[i], derived: null },
-          { row: mixed[j], derived: null },
-        ),
-      );
-    expect(order).toEqual([1, 0, 2]);
+    expect(sorted(year, mixed, [])).toEqual([1, 0, 2]);
   });
 
   test("holds two blanks equal, so the stored order breaks the tie", () => {
-    expect(
-      compareByColumn(
-        year,
-        { row: {}, derived: null },
-        { row: {}, derived: null },
-      ),
-    ).toBe(0);
+    expect(sorted(year, [{}, {}, { year: 1994 }], [])).toEqual([2, 0, 1]);
   });
 });
 
@@ -828,14 +811,7 @@ describe("formatted numbers", () => {
 
   test("sort a computed column by its numbers, formatted or not", () => {
     const derived = [{ total: 1234 }, { total: 987 }, {}, { total: 5 }];
-    const by = (column: Column) =>
-      [0, 1, 2, 3].sort((i, j) =>
-        compareByColumn(
-          column,
-          { row: {}, derived: derived[i] },
-          { row: {}, derived: derived[j] },
-        ),
-      );
+    const by = (column: Column) => sorted(column, [{}, {}, {}, {}], derived);
     expect(by(total)).toEqual([3, 1, 0, 2]);
     expect(by(plainTotal)).toEqual([3, 1, 0, 2]);
   });
@@ -1098,8 +1074,7 @@ describe("a date cell", () => {
     // 31-Dec-2019 reads after 01-Jan-2020 as text.
     expect(compareByColumn(acquired, a, b)).toBeLessThan(0);
     expect(compareByColumn(acquired, b, a)).toBeGreaterThan(0);
-    const blank = { row: {}, derived: null };
-    expect(compareByColumn(acquired, a, blank)).toBeLessThan(0);
+    expect(sorted(acquired, [{}, a.row], [])).toEqual([1, 0]);
   });
 
   test("is found by how it reads and by what it stores", () => {

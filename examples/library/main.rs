@@ -1696,18 +1696,10 @@ impl BranchDetail {
     /// Lend a book out: mark it lent, work out when it is due back, and write
     /// the loan into the row's notes.
     ///
-    /// The write is the one a table's save makes: the rows are read through the
-    /// same context the page was rendered from, the table's own `serialize`
-    /// turns them back into JSONL, and `Context::write` replaces the file
-    /// through a temporary one. The rows are validated first and a write that
-    /// would introduce an error is refused, because an action has no cell to
-    /// show the error beside.
-    ///
     /// The note is the loan's, so it replaces whatever the row said. An example
     /// that appended would grow its own committed data file every time the
     /// action was tried.
     fn lend(fields: &Fields, args: &ViewArgs, ctx: &Context) -> Result<String, ApiError> {
-        let title = args.get_or("title", "");
         let borrower = fields.text("borrower");
         let days = fields.integer("days")?;
         let from = fields.date("from")?;
@@ -1724,38 +1716,24 @@ impl BranchDetail {
         })?;
         let due = civil_from_days(start + days);
 
-        let mut books: Vec<Book> = ctx.rows(BOOKS_FILE)?;
-        let book = books
-            .iter_mut()
-            .find(|b| b.title == title)
-            .ok_or_else(|| ApiError::bad_request(format!("no book is called \"{title}\"")))?;
-        if book.lent.unwrap_or(false) {
-            return Err(ApiError::bad_request(format!("\"{title}\" is already out")));
-        }
-        book.lent = Some(true);
-        book.due = due.clone();
-        book.notes = format!("Lent to {borrower} on {from}, {condition}.");
-
-        let problems = Books.validate(&books, ctx)?;
-        if let Some(first) = problems.first() {
-            return Err(ApiError::bad_request(format!(
-                "the loan would leave row {} in a state the table refuses: {}",
-                first.line, first.message
-            )));
-        }
-
-        let text = Books
-            .serialize(&books)
-            .map_err(|e| ApiError::server(format!("could not serialize {BOOKS_FILE}: {e}")))?;
-        ctx.write(BOOKS_FILE, &text)?;
-
-        Ok(format!("\"{title}\" is out to {borrower} until {due}."))
+        change_book(args, ctx, |book| {
+            if book.lent.unwrap_or(false) {
+                return Err(format!("\"{}\" is already out", book.title));
+            }
+            book.lent = Some(true);
+            book.due = due.clone();
+            book.notes = format!("Lent to {borrower} on {from}, {condition}.");
+            Ok(format!(
+                "\"{}\" is out to {borrower} until {due}.",
+                book.title
+            ))
+        })
     }
 
     /// Put a lent book back on the shelf, which ends the loan the note was
     /// about.
     fn mark_returned(args: &ViewArgs, ctx: &Context) -> Result<String, ApiError> {
-        BranchDetail::change_book(args, ctx, |book| {
+        change_book(args, ctx, |book| {
             if !book.lent.unwrap_or(false) {
                 return Err(format!("\"{}\" is not out", book.title));
             }
@@ -1768,7 +1746,7 @@ impl BranchDetail {
 
     /// Take a book out of the collection. It stays in the table as a record.
     fn withdraw(args: &ViewArgs, ctx: &Context) -> Result<String, ApiError> {
-        BranchDetail::change_book(args, ctx, |book| {
+        change_book(args, ctx, |book| {
             if book.withdrawn.unwrap_or(false) {
                 return Err(format!("\"{}\" is already withdrawn", book.title));
             }
@@ -1776,27 +1754,43 @@ impl BranchDetail {
             Ok(format!("\"{}\" is withdrawn.", book.title))
         })
     }
+}
 
-    /// Change the book the action's `title` argument names and write the table
-    /// back. What `change` refuses is a 400 carrying its reason.
-    fn change_book(
-        args: &ViewArgs,
-        ctx: &Context,
-        change: impl FnOnce(&mut Book) -> Result<String, String>,
-    ) -> Result<String, ApiError> {
-        let title = args.get_or("title", "");
-        let mut books: Vec<Book> = ctx.rows(BOOKS_FILE)?;
-        let book = books
-            .iter_mut()
-            .find(|b| b.title == title)
-            .ok_or_else(|| ApiError::bad_request(format!("no book is called \"{title}\"")))?;
-        let sentence = change(book).map_err(ApiError::bad_request)?;
-        let text = Books
-            .serialize(&books)
-            .map_err(|e| ApiError::server(format!("could not serialize {BOOKS_FILE}: {e}")))?;
-        ctx.write(BOOKS_FILE, &text)?;
-        Ok(sentence)
+/// Change the book the action's `title` argument names and write the table
+/// back. What `change` refuses is a 400 carrying its reason.
+///
+/// The write is the one a table's save makes: the rows are read through the
+/// same context the page was rendered from, the table's own `serialize`
+/// turns them back into JSONL, and `Context::write` replaces the file
+/// through a temporary one. The rows are validated first and a write that
+/// would leave an error is refused, because an action has no cell to show the
+/// error beside.
+fn change_book(
+    args: &ViewArgs,
+    ctx: &Context,
+    change: impl FnOnce(&mut Book) -> Result<String, String>,
+) -> Result<String, ApiError> {
+    let title = args.get_or("title", "");
+    let mut books: Vec<Book> = ctx.rows(BOOKS_FILE)?;
+    let book = books
+        .iter_mut()
+        .find(|b| b.title == title)
+        .ok_or_else(|| ApiError::bad_request(format!("no book is called \"{title}\"")))?;
+    let sentence = change(book).map_err(ApiError::bad_request)?;
+
+    let problems = Books.validate(&books, ctx)?;
+    if let Some(first) = problems.first() {
+        return Err(ApiError::bad_request(format!(
+            "the change would leave row {} in a state the table refuses: {}",
+            first.line, first.message
+        )));
     }
+
+    let text = Books
+        .serialize(&books)
+        .map_err(|e| ApiError::server(format!("could not serialize {BOOKS_FILE}: {e}")))?;
+    ctx.write(BOOKS_FILE, &text)?;
+    Ok(sentence)
 }
 
 // ── The Book view, which is one book in detail ───────────────────────────────
@@ -1888,33 +1882,18 @@ impl ViewLogic for BookDetail {
         args: &ViewArgs,
         ctx: &Context,
     ) -> Result<String, ApiError> {
-        let title = args.get_or("title", "");
         let inscription = fields.get("inscription").unwrap_or("");
 
-        let mut books: Vec<Book> = ctx.rows(BOOKS_FILE)?;
-        let book = books
-            .iter_mut()
-            .find(|b| b.title == title)
-            .ok_or_else(|| ApiError::bad_request(format!("no book is called \"{title}\"")))?;
-        book.inscription = inscription.to_string();
-
-        let problems = Books.validate(&books, ctx)?;
-        if let Some(first) = problems.first() {
-            return Err(ApiError::bad_request(format!(
-                "the inscription would leave row {} in a state the table refuses: {}",
-                first.line, first.message
-            )));
-        }
-
-        let text = Books
-            .serialize(&books)
-            .map_err(|e| ApiError::server(format!("could not serialize {BOOKS_FILE}: {e}")))?;
-        ctx.write(BOOKS_FILE, &text)?;
-
-        Ok(if inscription.is_empty() {
-            format!("\"{title}\" has nothing written inside the cover now.")
-        } else {
-            format!("The inscription in \"{title}\" is written.")
+        change_book(args, ctx, |book| {
+            book.inscription = inscription.to_string();
+            Ok(if inscription.is_empty() {
+                format!(
+                    "\"{}\" has nothing written inside the cover now.",
+                    book.title
+                )
+            } else {
+                format!("The inscription in \"{}\" is written.", book.title)
+            })
         })
     }
 }

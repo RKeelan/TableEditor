@@ -8,12 +8,13 @@
 
 #![cfg(feature = "server")]
 
-use std::io::{Read, Write};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
-use std::path::{Path, PathBuf};
-use std::thread;
-use std::time::{Duration, Instant, SystemTime};
+mod common;
 
+use std::io::{Read, Write};
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::thread;
+
+use common::{TempRoot, free_port, wait_until_up};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use table_editor::{
@@ -837,58 +838,8 @@ fn the_api_answers_over_http() {
     assert_eq!(status, 404);
 }
 
-/// A temporary directory holding a `Data/` directory, made the process's
-/// working directory for as long as the handle lives.
-struct TempRoot {
-    path: PathBuf,
-    previous: PathBuf,
-}
-
-impl TempRoot {
-    fn enter() -> Self {
-        let previous = std::env::current_dir().unwrap();
-        let stamp = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let path =
-            std::env::temp_dir().join(format!("table-editor-api-{}-{stamp}", std::process::id()));
-        std::fs::create_dir_all(path.join("Data")).unwrap();
-        std::env::set_current_dir(&path).unwrap();
-        Self { path, previous }
-    }
-
-    fn path(&self) -> &Path {
-        &self.path
-    }
-}
-
-impl Drop for TempRoot {
-    fn drop(&mut self) {
-        let _ = std::env::set_current_dir(&self.previous);
-        let _ = std::fs::remove_dir_all(&self.path);
-    }
-}
-
 fn json(body: &str) -> Value {
     serde_json::from_str(body).expect("a JSON body")
-}
-
-/// A port nothing is listening on, freed again before the server binds it.
-fn free_port() -> u16 {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-    listener.local_addr().unwrap().port()
-}
-
-fn wait_until_up(port: u16) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < deadline {
-        if TcpStream::connect(SocketAddr::from((Ipv4Addr::LOCALHOST, port))).is_ok() {
-            return;
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
-    panic!("server did not start on port {port}");
 }
 
 /// One HTTP/1.0 exchange, returning the status code and the body.

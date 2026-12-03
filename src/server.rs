@@ -15,6 +15,7 @@ use crate::head;
 use crate::launch::{self, Occupant};
 use crate::routes;
 use crate::table::{self, App, Front};
+use crate::view::Param;
 
 /// The bundle served when the repository does not supply its own.
 ///
@@ -202,6 +203,34 @@ fn refused_scheme(url: &str) -> Option<&'static str> {
         .find(|refused| scheme.eq_ignore_ascii_case(refused))
 }
 
+/// Panic where a table, a view or a link, which is what `kind` says, takes a name
+/// the editor reserves or one an address would escape.
+fn check_name(kind: &str, name: &str) {
+    assert!(
+        !routes::RESERVED_NAMES.contains(&name),
+        "{kind} \"{name}\" uses a reserved name; the editor reserves {}",
+        routes::RESERVED_NAMES.join(", ")
+    );
+    if let Some(bad) = reserved_url_character(name) {
+        panic!(
+            "{kind} \"{name}\" has {bad:?} in its name; a name is part of an address, so it \
+             takes letters, digits, and - _ . ~ only"
+        );
+    }
+}
+
+/// Panic where a table or a view has a parameter keyed with a word the address
+/// uses itself.
+fn check_param_keys<'a>(kind: &str, name: &str, keys: impl IntoIterator<Item = &'a str>) {
+    for key in keys {
+        assert!(
+            !RESERVED_PARAM_KEYS.contains(&key),
+            "{kind} \"{name}\" has a parameter keyed \"{key}\"; the address uses that word to \
+             say which page it is on"
+        );
+    }
+}
+
 /// Panic where the tables an app puts below others do not make pages: each
 /// is a table the app serves, other than the one it is below, named once,
 /// below one table only, and with no tables below it.
@@ -295,12 +324,7 @@ impl Server {
     pub fn new(app: impl App) -> Self {
         let app: Arc<dyn App> = Arc::new(app);
         for table in app.tables() {
-            assert!(
-                !routes::RESERVED_NAMES.contains(&table.route()),
-                "table \"{}\" uses a reserved name; the editor reserves {}",
-                table.route(),
-                routes::RESERVED_NAMES.join(", ")
-            );
+            check_name("table", table.route());
             assert!(
                 is_bare_file_name(table.data_file()),
                 "table \"{}\" names the file \"{}\"; a table's file is a bare name inside Data/",
@@ -309,27 +333,11 @@ impl Server {
             );
         }
 
-        for table in app.tables() {
-            if let Some(bad) = reserved_url_character(table.route()) {
-                panic!(
-                    "table \"{}\" has {bad:?} in its name; a name is part of an address, so it \
-                     takes letters, digits, and - _ . ~ only",
-                    table.route()
-                );
-            }
-        }
-
         // A table's parameters go into the address beside `table`, as a
         // view's go beside `view`, so the same two words are reserved.
         for table in app.tables() {
-            for key in table.param_keys(&Context::new(".")).unwrap_or_default() {
-                assert!(
-                    !RESERVED_PARAM_KEYS.contains(&key.as_str()),
-                    "table \"{}\" has a parameter keyed \"{key}\"; the address uses that word \
-                     to say which page it is on",
-                    table.route()
-                );
-            }
+            let params = table.controls(&Context::new(".")).unwrap_or_default();
+            check_param_keys("table", table.route(), params.iter().map(Param::key));
         }
 
         check_pages(app.as_ref());
@@ -338,17 +346,7 @@ impl Server {
         let mut seen: Vec<&'static str> = Vec::new();
         for view in app.views() {
             let name = view.route();
-            assert!(
-                !routes::RESERVED_NAMES.contains(&name),
-                "view \"{name}\" uses a reserved name; the editor reserves {}",
-                routes::RESERVED_NAMES.join(", ")
-            );
-            if let Some(bad) = reserved_url_character(name) {
-                panic!(
-                    "view \"{name}\" has {bad:?} in its name; a name is part of an address, so \
-                     it takes letters, digits, and - _ . ~ only"
-                );
-            }
+            check_name("view", name);
             // A view and a table are told apart by the address that asks for
             // them, so two of one name would make `?view=` and `?table=` name
             // different things under one word.
@@ -368,13 +366,8 @@ impl Server {
             // serves to ask what they are; a view that cannot answer without
             // its files goes unchecked rather than refusing to build.
             let ctx = Context::new(".");
-            for key in view.param_keys(&ctx).unwrap_or_default() {
-                assert!(
-                    !RESERVED_PARAM_KEYS.contains(&key.as_str()),
-                    "view \"{name}\" has a parameter keyed \"{key}\"; the address uses that word \
-                     to say which page it is on"
-                );
-            }
+            let keys = view.param_keys(&ctx).unwrap_or_default();
+            check_param_keys("view", name, keys.iter().map(String::as_str));
         }
 
         // A row's link is an address into a view, built by the page from the
@@ -413,17 +406,7 @@ impl Server {
         let mut linked: Vec<&'static str> = Vec::new();
         for link in &links {
             let name = link.name();
-            assert!(
-                !routes::RESERVED_NAMES.contains(&name),
-                "link \"{name}\" uses a reserved name; the editor reserves {}",
-                routes::RESERVED_NAMES.join(", ")
-            );
-            if let Some(bad) = reserved_url_character(name) {
-                panic!(
-                    "link \"{name}\" has {bad:?} in its name; a name is part of an address, so \
-                     it takes letters, digits, and - _ . ~ only"
-                );
-            }
+            check_name("link", name);
             assert!(
                 !tables.contains(&name) && !seen.contains(&name),
                 "link \"{name}\" has the same name as a page; each name belongs to one thing"

@@ -33,7 +33,7 @@ import {
   waitingToSave,
   writer,
 } from "../lib/save";
-import type { Column, Overview, Schema, ValidationError } from "../lib/schema";
+import type { Column, Overview, Row, Schema, ValidationError } from "../lib/schema";
 import { adoptStamped, rowsAsWritten } from "../lib/stamp";
 
 // A short debounce for the live derive, which redraws validation and computed
@@ -421,19 +421,26 @@ export function useTable({
     setEntries((prev) => markEdited(prev, id, column.field, seq));
   }, []);
 
-  const setCell = useCallback(
-    (id: number, column: Column, raw: string) => {
-      if (!schema) return;
+  /** Change one row, and count `field` as typed into. */
+  const editRow = useCallback(
+    (id: number, field: string, change: (row: Row) => Row) => {
       forgetUndo();
       const seq = ++editSeq.current;
       setEntries((prev) => {
         const entry = prev.find((e) => e.id === id);
         if (!entry) return prev;
-        const next = editEntry(prev, id, writeCell(entry.row, column, raw, schema));
-        return markEdited(next, id, column.field, seq);
+        return markEdited(editEntry(prev, id, change(entry.row)), id, field, seq);
       });
     },
-    [schema],
+    [],
+  );
+
+  const setCell = useCallback(
+    (id: number, column: Column, raw: string) => {
+      if (!schema) return;
+      editRow(id, column.field, (row) => writeCell(row, column, raw, schema));
+    },
+    [schema, editRow],
   );
 
   // Esc abandons the edit in the focused cell: the row goes back to what it
@@ -449,39 +456,17 @@ export function useTable({
   const setMapEntry = useCallback(
     (id: number, column: Column, key: string, value: string) => {
       if (!schema) return;
-      forgetUndo();
-      const seq = ++editSeq.current;
-      setEntries((prev) => {
-        const entry = prev.find((e) => e.id === id);
-        if (!entry) return prev;
-        const next = editEntry(
-          prev,
-          id,
-          writeMapEntry(entry.row, column, key, value, schema),
-        );
-        return markEdited(next, id, column.field, seq);
-      });
+      editRow(id, column.field, (row) => writeMapEntry(row, column, key, value, schema));
     },
-    [schema],
+    [schema, editRow],
   );
 
   const setListItems = useCallback(
     (id: number, column: Column, items: readonly string[]) => {
       if (!schema) return;
-      forgetUndo();
-      const seq = ++editSeq.current;
-      setEntries((prev) => {
-        const entry = prev.find((e) => e.id === id);
-        if (!entry) return prev;
-        const next = editEntry(
-          prev,
-          id,
-          writeListItems(entry.row, column, items, schema),
-        );
-        return markEdited(next, id, column.field, seq);
-      });
+      editRow(id, column.field, (row) => writeListItems(row, column, items, schema));
     },
-    [schema],
+    [schema, editRow],
   );
 
   // A note is typed into as a cell is: the notes field is counted as typed
@@ -491,16 +476,9 @@ export function useTable({
     (id: number, field: string, text: string) => {
       const notesIn = schema?.notes_in;
       if (!notesIn) return;
-      forgetUndo();
-      const seq = ++editSeq.current;
-      setEntries((prev) => {
-        const entry = prev.find((e) => e.id === id);
-        if (!entry) return prev;
-        const next = editEntry(prev, id, writeNote(entry.row, notesIn, field, text));
-        return markEdited(next, id, notesIn, seq);
-      });
+      editRow(id, notesIn, (row) => writeNote(row, notesIn, field, text));
     },
-    [schema],
+    [schema, editRow],
   );
 
   // Both are worked out from the refs rather than inside a state updater, which

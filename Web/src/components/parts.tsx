@@ -98,3 +98,21 @@ export function PageLink({
     </a>
   );
 }
+
+/** Select a box's text once it has the focus, so that what is typed replaces
+ *  it. On the next tick, so the click that focused the box does not put the
+ *  caret where it landed and undo the selection. */
+export function selectOnFocus(box: HTMLInputElement) {
+  setTimeout(() => {
+    if (document.activeElement === box) box.select();
+  }, 0);
+}
+
+/** The element the focus lands on for `mark`, where it is on the page. It is
+ *  found by comparing marks rather than by a selector, since a mark holds text
+ *  a selector would have to escape. */
+export function findLanding(mark: string): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>("[data-landing]")].find(
+    (el) => el.dataset.landing === mark,
+  );
+}
