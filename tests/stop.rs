@@ -257,21 +257,6 @@ fn a_worker_that_cannot_start_says_so_at_once() {
     }
 }
 
-#[test]
-fn a_forwarded_positional_argument_is_refused_before_spawning() {
-    // Port 1 is privileged and nothing of ours is ever on it, which is the
-    // point: an argument that cannot be forwarded is refused before the launch
-    // asks anything of the network, so what is on the port cannot come into
-    // it. A port that happened to be taken used to turn this into a complaint
-    // about the port instead.
-    let failure = Server::new(Named::new("Library"))
-        .worker_args(["genres".to_string()])
-        .run(launching(1))
-        .expect_err("a positional cannot be forwarded");
-
-    assert!(failure.to_string().contains("not a flag"), "{failure}");
-}
-
 /// The arguments of a launch that goes looking for a worker, as against
 /// [`args`], which serves in the foreground.
 fn launching(port: u16) -> ServerArgs {

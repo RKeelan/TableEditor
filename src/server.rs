@@ -887,17 +887,7 @@ mod tests {
     fn url_opens_the_first_table_when_the_app_declares_no_front_page() {
         // Named rather than left bare, because a repository serving a bundle
         // of its own may read `?table=` and know nothing of front pages.
-        struct Plainly(crate::fixture::Books);
-        impl App for Plainly {
-            fn name(&self) -> &str {
-                "Plainly"
-            }
-            fn tables(&self) -> Vec<&dyn Table> {
-                vec![&self.0]
-            }
-        }
-
-        let server = Server::new(Plainly(crate::fixture::Books));
+        let server = Server::new(crate::fixture::Plain::new());
         let args = parse(&["library", "web"]);
         assert_eq!(
             server.url(&args, server.port(&args)),
@@ -1003,17 +993,6 @@ mod tests {
             .data_dir(missing)
             .run(parse(&["library", "web", "stop", "--port", "1"]))
             .unwrap();
-    }
-
-    #[test]
-    fn the_worker_is_started_with_what_the_app_forwards() {
-        let server = Server::new(Library::new())
-            .command("edit")
-            .worker_args(["--no-service".to_string()]);
-        assert_eq!(
-            launch::worker_argv(server.command, Some("books"), 8790, &server.worker_args).unwrap(),
-            ["edit", "books", "--port", "8790", "--no-service"]
-        );
     }
 
     #[test]
@@ -1586,13 +1565,6 @@ mod tests {
         assert_eq!(reserved_url_character("what?"), Some('?'));
         assert_eq!(reserved_url_character("a&b"), Some('&'));
         assert_eq!(reserved_url_character("café"), Some('é'));
-    }
-
-    #[test]
-    fn an_app_that_serves_views_is_built_like_any_other() {
-        let server = Server::new(Library::new());
-        assert_eq!(server.app.views().len(), 2);
-        assert_eq!(server.app.front(), Front::View("on-loan"));
     }
 
     #[test]

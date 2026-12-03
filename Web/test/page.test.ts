@@ -157,6 +157,5 @@ describe("the page's save badge", () => {
 describe("a datalist on a page of tables", () => {
   test("belongs to its table, so two tables naming one alike keep their own", () => {
     expect(datalistId("budget", "accounts")).not.toBe(datalistId("contributions", "accounts"));
-    expect(datalistId("budget", "accounts")).toBe(datalistId("budget", "accounts"));
   });
 });

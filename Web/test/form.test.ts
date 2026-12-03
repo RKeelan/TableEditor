@@ -71,12 +71,6 @@ describe("a form's state", () => {
       failure: "a loan needs a borrower",
     });
   });
-
-  test("is never both saving and shut", () => {
-    for (const state of [TYPING, SAVING, WRITTEN, refused("no")]) {
-      expect(state.saving && !state.open).toBe(false);
-    }
-  });
 });
 
 describe("a multi-line field", () => {

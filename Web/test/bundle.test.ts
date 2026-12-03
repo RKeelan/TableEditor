@@ -84,4 +84,9 @@ describe.skipIf(!built)("the built bundle", () => {
     expect(/<link[^>]+href="https?:/i.test(bundle)).toBe(false);
     expect(/<script[^>]+src="https?:/i.test(bundle)).toBe(false);
   });
+
+  test("names no scheme-relative address", () => {
+    expect(bundle).not.toMatch(/(?:href|src)=["']\/\//i);
+    expect(bundle).not.toMatch(/url\(\s*["']?\/\//i);
+  });
 });

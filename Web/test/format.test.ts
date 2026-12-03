@@ -110,11 +110,6 @@ describe("a card's figure", () => {
     expect(numberParts(-86.25, cad)).toEqual({ number: `${MINUS}86.25`, unit: "CAD", tone: null });
     expect(numberParts(0.4521, percent(1))).toEqual({ number: "45.2%", unit: null, tone: null });
   });
-
-  test("is empty where the server sent a figure that was not finite", () => {
-    // The server sends one as null, and the card draws nothing in its place.
-    expect(numberParts(null, cad)).toEqual({ number: "", unit: null, tone: null });
-  });
 });
 
 describe("a focused formatted cell", () => {

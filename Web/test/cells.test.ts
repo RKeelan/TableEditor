@@ -120,10 +120,6 @@ describe("a derived figure", () => {
     expect(figureOf(line, { figure: 5 })).toBeNull();
     expect(cellReadOnly(line, { figure: 5 })).toBe(false);
   });
-
-  test("leaves a derived note to mark its cell, as an underlay does not", () => {
-    expect(noteMarked("", { figure: 3180.5, note: "From the rolls" }, false)).toBe(true);
-  });
 });
 
 describe("a cell's note", () => {

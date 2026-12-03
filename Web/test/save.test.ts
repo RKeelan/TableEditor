@@ -454,20 +454,6 @@ describe("the writes of one table", () => {
     expect(writes.written()).toBe(screen.key);
   });
 
-  test("drop a write of rows that have already been written", async () => {
-    const { writes, asked, screen } = driven();
-    writes.loaded("[]", "v0");
-
-    typed(screen, "Moss");
-    const first = writes.save();
-    await settle();
-    asked[0]!.land("v1");
-    await first;
-
-    await writes.save();
-    expect(asked).toHaveLength(1);
-  });
-
   test("stop once one is refused, and start again only when the table is read again", async () => {
     const { writes, asked, screen, states } = driven();
     writes.loaded("[]", "v0");

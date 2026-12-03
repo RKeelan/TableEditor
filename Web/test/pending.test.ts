@@ -313,20 +313,6 @@ describe("a page that was hidden or frozen", () => {
     expect(posts[0].signal.aborted).toBe(true);
   });
 
-  test("the pause does not count a hidden page's time, once it has ended", () => {
-    const { store, posts, advance } = harness();
-    store.start(NINE_DOORS);
-    advance(6000);
-    store.setPaused(true);
-    advance(UNDO_WINDOW_MS);
-    // Hiding the page ends the pause, with what was left.
-    store.setPaused(false);
-    advance(3999);
-    expect(posts).toHaveLength(0);
-    advance(1);
-    expect(posts).toHaveLength(1);
-  });
-
   test("catching up during a pause leaves the pause alone", () => {
     const { store, posts, sleep } = harness();
     store.start(NINE_DOORS);

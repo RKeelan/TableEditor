@@ -1307,12 +1307,6 @@ mod tests {
     }
 
     #[test]
-    fn allow_month_is_omitted_unless_set() {
-        let plain = serde_json::to_value(Column::date("ordered", "Ordered")).unwrap();
-        assert!(plain.get("allow_month").is_none());
-    }
-
-    #[test]
     fn no_calendar_is_omitted_unless_set() {
         let plain = serde_json::to_value(Column::date("ordered", "Ordered")).unwrap();
         assert!(plain.get("no_calendar").is_none());

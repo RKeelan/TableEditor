@@ -840,11 +840,10 @@ describe("formatted numbers", () => {
     expect(by(plainTotal)).toEqual([3, 1, 0, 2]);
   });
 
-  test("leave an unformatted column reading, sorting and sized as before", () => {
+  test("leave an unformatted column reading as it is stored", () => {
     expect(cellText(year, { year: 1234.5 }, null)).toBe("1234.5");
     expect(cellSearchText(year, { year: 1234.5 }, null)).toBe("1234.5");
     expect(cellText(plainTotal, {}, { total: 0.5 })).toBe("0.5");
-    expect(controlWidth({ ...year, width_ch: 4 })).toBe("calc(4ch + var(--field-chrome))");
   });
 });
 

@@ -1411,6 +1411,7 @@ mod tests {
         dir.write(LINES, LINES_TEXT);
         dir.write(EXTRAS, EXTRAS_TEXT);
         dir.write(CAPS, "{\"cap\":100}\n");
+        dir.write("Books.jsonl", crate::fixture::MOSS);
         dir
     }
 
@@ -1446,8 +1447,8 @@ mod tests {
         );
         let extras = ask(&dir, Action::Get, "extras", &[], "").unwrap();
         assert!(extras.get("below").is_none());
-        let books = ask(&dir, Action::Get, "books", &[], "");
-        assert!(books.is_err() || books.unwrap().get("below").is_none());
+        let books = ask(&dir, Action::Get, "books", &[], "").unwrap();
+        assert!(books.get("below").is_none());
     }
 
     #[test]
