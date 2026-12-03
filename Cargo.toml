@@ -39,7 +39,7 @@ include = [
 name = "table_editor"
 path = "src/lib.rs"
 
-# A worked consumer to develop the browser bundle against; see the README.
+# A worked consumer to develop the browser bundle against; see docs/developing.md.
 [[example]]
 name = "library"
 path = "examples/library/main.rs"

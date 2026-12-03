@@ -252,10 +252,10 @@ pub(crate) fn told(mut failure: ApiError, sentence: Option<&str>) -> ApiError {
 pub trait TableLogic: Send + Sync + 'static {
     type Row: Serialize + DeserializeOwned + Send + Sync;
 
-    /// The route segment and `?table=` value, such as `books`. The README's
-    /// Reserved names section lists the names a table may not take; `stop` is
-    /// among them because it is the `stop` subcommand, which clap takes before
-    /// the positional table name.
+    /// The route segment and `?table=` value, such as `books`. The Reserved
+    /// names section of `docs/app.md` lists the names a table may not take;
+    /// `stop` is among them because it is the `stop` subcommand, which clap
+    /// takes before the positional table name.
     fn name(&self) -> &'static str;
 
     /// The file under `Data/`, such as `Books.jsonl`.
