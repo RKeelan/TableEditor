@@ -44,4 +44,6 @@ So, before 1.0, each `0.x` is a compatibility line for the Rust API. A release t
 
 `0.9.9` draws the sections of a row of a table's summary at one width, sharing the row equally and set apart as its cards are, where each was as wide as its content. It changes nothing in the Rust API or on the wire.
 
-A published version is permanent. crates.io allows a version to be yanked, which stops new resolution picking it up, but never replaced and never deleted, and anything already depending on it keeps working. A mistake is fixed by publishing the next version, not by editing this one.
+`0.10.0` removes `Table::param_keys`, whose answer is the keys of `Table::controls`, and takes a minor release for that. A consumer that neither calls nor implements it compiles against `0.10.0` unchanged apart from the pin. A shutdown from another site's page is a 403, a sum nested more than 100 deep is no figure, and the page's text uses more conventional wording. It is the earliest version on crates.io: the versions before it are tagged in this repository.
+
+A published version is permanent. crates.io allows a version to be yanked, which stops new resolution picking it up, but never replaced, and anything already depending on it keeps working. A mistake is fixed by publishing the next version, not by editing this one.
