@@ -5,7 +5,7 @@
 
 `table-editor` is a loopback HTTP server and an embedded browser bundle for editing a repository's `Data/*.jsonl` tables. A repository describes its own tables in Rust—one `TableLogic` implementation per table and one `App` implementation for the collection—and gets the server, the routes, the file I/O, and the UI from the crate.
 
-The browser holds no per-repository knowledge. Every table sends a column schema with its rows, and the editor renders whatever that schema describes, so a new table needs Rust and no JavaScript. The bundle's sources are in `Web/`, and the page they build ships inside the published crate, so a consumer needs Rust and nothing else. The crate is used by the author's private writing repositories, each of which serves its own tables under its own name and port.
+The browser holds no per-repository knowledge. Every table sends a column schema with its rows, and the editor renders whatever that schema describes, so a new table needs Rust and no JavaScript. The built page ships inside the published crate.
 
 ## Depending on the crate
 
@@ -13,19 +13,15 @@ The browser holds no per-repository knowledge. Every table sends a column schema
 table-editor = "=0.10.0"
 ```
 
-An exact version rather than a range, matching the policy the crate's own dependencies follow: an upgrade is a deliberate edit, and the schema the server sends is a contract with the page shipped beside it.
-
 The default `server` feature is the editor: the HTTP server, the launcher, the column schema, the loopback probes, and the embedded bundle. A crate that only reads and writes the table files turns it off:
 
 ```toml
 table-editor = { version = "=0.10.0", default-features = false }
 ```
 
-What remains is the file format alone—the `jsonl` codec, the `amount` module and its `Amount` type, and the `ParseError`, `ValidationError`, and `ApiError` types—which depends on nothing but `serde` and `serde_json`. Neither `clap`, `tiny_http`, nor `anyhow` is built in that configuration.
+That leaves the `jsonl` codec, the `amount` module and the error types, which depend only on `serde` and `serde_json`.
 
-`windows-sys` is a dependency on Windows alone, under the same feature, and only for the two calls that stop a detached worker inheriting the standard handles of the command that launched it. Windows hands a child every inheritable handle its parent holds whatever the child's own handles are set to, so without those calls a caller piping `app web` into anything would wait on a pipe the server holds open for as long as it runs. It is taken with the two feature flags those calls need and nothing else.
-
-The minimum supported Rust version is 1.88, which is where `if let` chains landed. It is established by building on it rather than by guessing, and a release that needs a later compiler says so in `rust-version`.
+The minimum supported Rust version is 1.88.
 
 ## A consumer
 
@@ -76,17 +72,6 @@ impl TableLogic for Books {
             .enumerate()
             .filter(|(_, row)| row.title.trim().is_empty())
             .map(|(idx, _)| ValidationError::field(idx + 1, "title", "title is required"))
-            .collect())
-    }
-
-    fn derive(
-        &self,
-        rows: &[Book],
-        _ctx: &Context,
-    ) -> Result<Vec<serde_json::Value>, ApiError> {
-        Ok(rows
-            .iter()
-            .map(|row| serde_json::json!({ "caption": format!("{} ({})", row.title, row.year) }))
             .collect())
     }
 }
