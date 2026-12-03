@@ -133,11 +133,11 @@ describe("the banner a failed save shows", () => {
 });
 
 describe("the banner a refused save shows", () => {
-  test("says the file changed, that saving is off, and what reloading costs", () => {
+  test("says the file changed and what reloading costs", () => {
     const banner = saveBanner({ kind: "stale" });
     expect(banner?.message).toContain("changed on disk");
-    expect(banner?.detail).toContain("Saving is off");
-    expect(banner?.detail).toContain("throws away");
+    expect(banner?.detail).toContain("Reload");
+    expect(banner?.detail).toContain("unsaved changes will be lost");
     // It promises nothing about trying again, because it will not.
     expect(banner?.detail).not.toContain("Trying again");
   });

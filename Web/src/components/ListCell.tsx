@@ -79,7 +79,7 @@ export function ListCell({ column, row, cell, onItems }: Props) {
         disabled={mismatched}
         title={
           mismatched
-            ? `${column.label} holds something that is not a list of items`
+            ? "Invalid value"
             : `Edit ${column.label.toLowerCase()}`
         }
         className="field flex min-h-8 max-w-[16rem] flex-wrap items-center gap-1 text-left"
@@ -100,7 +100,7 @@ export function ListCell({ column, row, cell, onItems }: Props) {
               </span>
             ))}
             {more > 0 && (
-              <span className="chip shrink-0 text-accent" title="Open to see them all">
+              <span className="chip shrink-0 text-accent" title="Show all">
                 +{more}
               </span>
             )}
@@ -197,7 +197,7 @@ export function ListCell({ column, row, cell, onItems }: Props) {
                 </div>
               ) : (
                 <p className="mt-2 border-t border-border pt-2 text-[11px] text-muted">
-                  {options.length === 0 ? "Nothing to add." : "Every option is listed already."}
+                  No more options
                 </p>
               )}
 

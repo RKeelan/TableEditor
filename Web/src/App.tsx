@@ -167,12 +167,7 @@ export function App() {
         ) : !app ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : missing && target && target.kind !== "none" ? (
-          <Banner
-            message={`${app.name} serves no ${target.kind} called “${target.name}”. It serves ${[
-              ...(app.views ?? []).map((v) => `${v.view} (view)`),
-              ...app.tables.map((t) => t.table),
-            ].join(", ")}.`}
-          />
+          <Banner message="Page not found" />
         ) : target?.kind === "view" ? (
           <ViewPage
             key={target.name}
@@ -201,7 +196,7 @@ export function App() {
             />
           </>
         ) : (
-          <Banner message={`${app.name} serves nothing.`} />
+          <Banner message="No tables or views" />
         )}
       </main>
 

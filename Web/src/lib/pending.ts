@@ -48,7 +48,7 @@ export const DOUBLE_PRESS_MS = 500;
 
 /** What is said where a post got no answer. */
 export const NO_ANSWER =
-  "The server did not answer, so it is not known whether this was written.";
+  "No response from the server. Your changes may not have been saved.";
 
 /** What is posted, as `postAction` takes it. An undoable action has no fields. */
 export interface PendingRequest {

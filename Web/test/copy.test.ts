@@ -92,13 +92,13 @@ describe("copying a field's text", () => {
   test("says what happened, naming the way to copy a selection", () => {
     expect(copyMessage("copied", "ctrl")).toBe("Copied");
     expect(copyMessage("selected", "ctrl")).toBe(
-      "Selected; press Ctrl+C to copy",
+      "Press Ctrl+C to copy",
     );
     expect(copyMessage("selected", "command")).toBe(
-      "Selected; press ⌘C to copy",
+      "Press ⌘C to copy",
     );
     expect(copyMessage("selected", "touch")).toBe(
-      "Selected; copy it from the selection menu",
+      "Use the selection menu to copy",
     );
   });
 });

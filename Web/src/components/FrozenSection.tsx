@@ -96,7 +96,7 @@ export function FrozenSection({ section }: { section: ViewSection }) {
         )}
       </div>
       {empty ? (
-        <p className="mt-2 text-sm text-muted">None.</p>
+        <p className="mt-2 text-sm text-muted">No rows</p>
       ) : (
         <div
           ref={bodyRef}

@@ -96,9 +96,9 @@ export function saveBanner(
 ): { message: string; detail: string } | null {
   if (state.kind === "stale") {
     return {
-      message: "Not saved: the table changed on disk after this page read it.",
+      message: "Not saved: the table changed on disk.",
       detail:
-        "Saving is off, so this page cannot write its older rows over that change. Reloading reads the table as it is now and throws away what has been typed here since.",
+        "Reload to get the latest version. Your unsaved changes will be lost.",
     };
   }
   if (state.kind !== "failed") return null;

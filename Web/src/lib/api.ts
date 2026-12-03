@@ -205,8 +205,8 @@ export function postAction(
   })
     .then((r) => asJson<ActionResult>(r))
     .catch((e: unknown) => {
-      if (timeoutMs !== null && deadline?.aborted && !signal?.aborted) {
-        throw new NoAnswerError(Math.round(timeoutMs / 1000));
+      if (deadline?.aborted && !signal?.aborted) {
+        throw new NoAnswerError();
       }
       throw e;
     });

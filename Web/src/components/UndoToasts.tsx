@@ -173,8 +173,8 @@ export function UndoToasts() {
               <span>
                 “{action.label}” on {action.row}: {action.failure}{" "}
                 {action.checked
-                  ? "The page shows what the server now holds."
-                  : "Checking the page."}
+                  ? "The page has been refreshed."
+                  : "Refreshing…"}
               </span>
             )}
             {/* Dismissing an action with no answer would draw its stale row, so

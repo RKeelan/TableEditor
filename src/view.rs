@@ -261,7 +261,7 @@ impl Fields {
         if is_date(text) {
             Ok(text)
         } else {
-            Err(Self::refuse(key, text, "a date, as YYYY-MM-DD"))
+            Err(Self::refuse(key, text, "a valid date"))
         }
     }
 
@@ -272,9 +272,9 @@ impl Fields {
 
     fn refuse(key: &str, text: &str, wanted: &str) -> ApiError {
         if text.is_empty() {
-            ApiError::bad_request(format!("{key} was left empty, and it wants {wanted}"))
+            ApiError::bad_request(format!("{key} is required"))
         } else {
-            ApiError::bad_request(format!("{key} is \"{text}\", which is not {wanted}"))
+            ApiError::bad_request(format!("{key} must be {wanted}"))
         }
     }
 }
@@ -880,8 +880,7 @@ mod tests {
 
         let days = filled.integer("days").unwrap_err();
         assert_eq!(days.status, 400);
-        assert!(days.message.contains("days"), "{}", days.message);
-        assert!(days.message.contains("a fortnight"), "{}", days.message);
+        assert_eq!(days.message, "days must be a whole number");
 
         // A whole number is not a number in general: 4.5 days is not 4 days.
         assert_eq!(
@@ -920,7 +919,7 @@ mod tests {
         }
 
         let empty = filled.integer("empty").unwrap_err();
-        assert!(empty.message.contains("left empty"), "{}", empty.message);
+        assert!(empty.message.contains("is required"), "{}", empty.message);
     }
 
     // ── Views of cards and of one thing ─────────────────────────────────────

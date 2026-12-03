@@ -603,7 +603,7 @@ function ButtonControl({
   const reason =
     button.type === "disabled"
       ? button.reason
-      : "the address is not one this page will open";
+      : "Invalid link";
   return (
     <button type="button" className="btn" aria-disabled title={reason}>
       {button.label}
@@ -702,8 +702,8 @@ function FormBlock({
     <>
       {gone && (
         <p role="status" className="mb-2.5 text-sm text-bad">
-          The row this form belongs to is no longer on the page, so it cannot
-          be saved from here. What is typed is kept, and can still be copied.
+          This row is no longer on the page, so the form can't be saved. Your text
+          is kept and can still be copied.
         </p>
       )}
       {stale && !gone && (

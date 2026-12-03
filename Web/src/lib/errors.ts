@@ -14,9 +14,9 @@ export class ApiError extends Error {
  *  was asked, since giving up on the answer does not stop the server, so what
  *  it says is to look rather than to try again. */
 export class NoAnswerError extends Error {
-  constructor(seconds: number) {
+  constructor() {
     super(
-      `No answer from the server after ${seconds} seconds. Reload the page to see whether this was saved.`,
+      "Request timed out. Reload the page to check whether your changes were saved.",
     );
     this.name = "NoAnswerError";
   }

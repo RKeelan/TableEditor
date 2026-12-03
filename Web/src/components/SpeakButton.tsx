@@ -44,7 +44,7 @@ export function SpeakButton({
       disabled={disabled}
       onClick={onClick}
       aria-label={`Play ${label.toLowerCase()}`}
-      title={failed ? "The service did not answer" : "Play this value"}
+      title={failed ? "Playback failed" : "Play"}
       className={
         "flex h-8 w-8 shrink-0 select-none items-center justify-center rounded text-xs leading-none disabled:cursor-default disabled:opacity-30 " +
         (failed ? "text-bad" : "text-muted hover:text-accent")

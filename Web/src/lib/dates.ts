@@ -122,8 +122,8 @@ export function dateAnswer(typed: string): string {
 /** The sentence a box holding something that is not a date shows. */
 export function dateHint(allowMonth = false): string {
   return allowMonth
-    ? "Not a date. Write a day as 02-Nov-2026, or a month as Nov-2026."
-    : "Not a date. Write a day as 02-Nov-2026.";
+    ? "Invalid date. Use a date like 02-Nov-2026 or Nov-2026."
+    : "Invalid date. Use a date like 02-Nov-2026.";
 }
 
 /** The value a browser's own date box can hold for a stored value: a day, or

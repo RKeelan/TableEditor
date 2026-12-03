@@ -32,7 +32,7 @@ describe("an action the server does not answer", () => {
     const posted = postAction("story", "submit", {}, {}, { timeoutMs: 20 });
     await expect(posted).rejects.toBeInstanceOf(NoAnswerError);
     await expect(posted).rejects.toThrow(
-      "Reload the page to see whether this was saved.",
+      "Reload the page to check whether your changes were saved.",
     );
   });
 

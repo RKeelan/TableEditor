@@ -257,7 +257,7 @@ export function TableEditor({
             setFilter(e.target.value);
             setFilterNote(false);
           }}
-          placeholder="Filter rows…  (try header:terms)"
+          placeholder="Filter rows"
           aria-label="Filter rows"
           autoComplete="off"
           spellCheck={false}
@@ -275,7 +275,7 @@ export function TableEditor({
         <div className="flex items-center gap-2 sm:ml-auto sm:gap-3">
           {errorCount > 0 && (
             <span className="font-mono text-[11px] text-bad">
-              {errorCount} validation error(s)
+              {errorCount} validation {errorCount === 1 ? "error" : "errors"}
             </span>
           )}
           <SaveBadge save={badge.save} notice={badge.notice} />
@@ -715,7 +715,7 @@ function TableSection({
                   <button
                     type="button"
                     onClick={() => addToGroup(group.key)}
-                    aria-label={`Add a row to ${group.heading?.title ?? fallbackTitle(group.key)}`}
+                    aria-label={`Add row to ${group.heading?.title ?? fallbackTitle(group.key)}`}
                   >
                     + Add row
                   </button>
@@ -841,16 +841,17 @@ function TableSection({
     );
   }
 
+  const total = `${entries.length} ${entries.length === 1 ? "row" : "rows"}`;
   const count = (
     <p className="mt-2 flex-none font-mono text-[11px] text-muted">
       {filtering
-        ? `${visible.length} of ${entries.length} record(s).`
-        : `${entries.length} record(s).`}
+        ? `${visible.length} of ${total}.`
+        : `${total}.`}
       {first.filterNote && " Filter cleared so the new row is in view."}
       {sort &&
         (grouped
-          ? " Sorted within each group; writes keep the stored order."
-          : " Sorted; dragging is off and writes keep the stored order.")}
+          ? " Sorted within each group. The saved order is unchanged."
+          : " Sorted. Dragging is off, and the saved order is unchanged.")}
       {!sort && filtering && controls.handle && " Dragging is off while a filter is on."}
     </p>
   );
@@ -1378,13 +1379,11 @@ function Cell({
   const value = row[column.field];
   const label = `${column.label}, row ${position + 1}`;
   const oddTitle =
-    column.type === "date" && typeof value === "string"
-      ? column.allow_month
-        ? "Not a day written YYYY-MM-DD or a month written YYYY-MM, which is what this column holds"
-        : "Not a day written YYYY-MM-DD, which is what this column holds"
-      : column.type === "amount" && typeof value === "string"
-        ? "Neither a number nor a sum, which is what this column holds"
-        : `Stored as ${value === null ? "null" : typeof value}, which is not what this column holds`;
+    column.type === "date"
+      ? "Invalid date"
+      : column.type === "amount"
+        ? "Invalid amount"
+        : "Invalid value";
 
   const format = formatOf(column);
 
@@ -1688,7 +1687,7 @@ function Cell({
               mismatched
                 ? oddTitle
                 : extra
-                  ? "Holds line breaks, which this one-line column does not expect; edited as several lines so they are kept"
+                  ? "Contains line breaks"
                   : undefined
             }
             size={size}
@@ -1801,7 +1800,7 @@ function NumberField({
         aria-label={label}
         aria-invalid={invalid || undefined}
         data-negative={tone ?? undefined}
-        title={invalid ? "Reads as no number, so nothing is written" : undefined}
+        title={invalid ? "Not a number" : undefined}
         className={
           "field h-8 text-right tabular-nums" +
           (size.width === undefined ? " w-20" : " min-w-0 flex-1") +
@@ -1918,7 +1917,7 @@ function AmountField({
           data-negative={(atRest && (standIn ? standIn.tone : tone)) || undefined}
           title={
             invalid
-              ? "Reads as no amount, so nothing is written"
+              ? "Not a valid amount"
               : (title ?? (atRest && sum !== null ? sum : undefined))
           }
           style={{ width }}
@@ -1960,10 +1959,10 @@ function SaveBadge({
 }) {
   return (
     <span className="min-w-0 font-mono text-[11px]">
-      {save.kind === "saving" && <span className="text-accent">saving…</span>}
+      {save.kind === "saving" && <span className="text-accent">Saving…</span>}
       {save.kind === "saved" && (
         <span className="text-muted">
-          saved {new Date(save.at).toLocaleTimeString()}
+          Saved {new Date(save.at).toLocaleTimeString()}
         </span>
       )}
       <span

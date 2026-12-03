@@ -273,7 +273,7 @@ function SectionBlock({ section }: { section: ViewSection }) {
       )}
 
       {isEmptySection(section) ? (
-        <p className="mt-2 text-sm text-muted">None.</p>
+        <p className="mt-2 text-sm text-muted">No rows</p>
       ) : (
         // The rows are data, and their widths are counted in characters, so
         // they are set in the same face a table's are.

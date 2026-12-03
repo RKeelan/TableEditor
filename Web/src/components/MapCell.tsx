@@ -95,7 +95,7 @@ export function MapCell({ column, row, cell, onSet, onRemove }: Props) {
         disabled={mismatched}
         title={
           mismatched
-            ? `${column.label} holds something that is not a set of entries`
+            ? "Invalid value"
             : `Edit ${column.label.toLowerCase()}`
         }
         className="field flex min-h-8 max-w-[16rem] flex-wrap items-center gap-1 text-left"
@@ -121,7 +121,7 @@ export function MapCell({ column, row, cell, onSet, onRemove }: Props) {
             {more > 0 && (
               <span
                 className="chip shrink-0 text-accent"
-                title="Open to see them all"
+                title="Show all"
               >
                 +{more}
               </span>
@@ -231,8 +231,7 @@ export function MapCell({ column, row, cell, onSet, onRemove }: Props) {
                 </div>
               ) : (
                 <p className="mt-2 border-t border-border pt-2 text-[11px] text-muted">
-                  Every {(column.key_label ?? "key").toLowerCase()} is listed
-                  already.
+                  No more options
                 </p>
               )}
 

@@ -95,6 +95,6 @@ export function copyKeysFor(browser: {
 /** What is said beside the Copy button once a copy has ended. */
 export function copyMessage(outcome: CopyOutcome, keys: CopyKeys): string {
   if (outcome === "copied") return "Copied";
-  if (keys === "touch") return "Selected; copy it from the selection menu";
-  return `Selected; press ${keys === "command" ? "⌘C" : "Ctrl+C"} to copy`;
+  if (keys === "touch") return "Use the selection menu to copy";
+  return `Press ${keys === "command" ? "⌘C" : "Ctrl+C"} to copy`;
 }

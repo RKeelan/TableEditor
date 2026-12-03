@@ -71,7 +71,7 @@ function SummarySection({ section }: { section: ViewSection }) {
         <p className="mt-1 max-w-prose text-sm text-muted">{section.note}</p>
       )}
       {isEmptySection(section) ? (
-        <p className="mt-2 text-sm text-muted">None.</p>
+        <p className="mt-2 text-sm text-muted">No rows</p>
       ) : (
         <SectionTable
           section={section}
