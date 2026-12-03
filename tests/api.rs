@@ -376,6 +376,24 @@ fn the_api_answers_over_http() {
     // A method the endpoint does not take is settled without a data directory.
     let (status, _) = request(port, "POST", "/api/books", "");
     assert_eq!(status, 405);
+    for (method, path) in [
+        ("POST", "/api/health"),
+        ("GET", "/api/shutdown"),
+        ("PUT", "/api/app"),
+    ] {
+        let (status, _) = request(port, method, path, "");
+        assert_eq!(status, 405, "{method} {path}");
+    }
+
+    // Another site's page cannot stop the server, which the requests after
+    // these find still up.
+    for from in [
+        ("Sec-Fetch-Site", "cross-site"),
+        ("Origin", "https://example.invalid"),
+    ] {
+        let (status, _) = request_with(port, "POST", "/api/shutdown", "", &[from]);
+        assert_eq!(status, 403, "{from:?}");
+    }
 
     let rows =
         r#"{"rows":[{"title":"A Field Guide to Moss","year":1994},{"title":"","year":2001}]}"#;

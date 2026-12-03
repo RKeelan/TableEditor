@@ -23,7 +23,7 @@
 // page it began on: a refusal of an action sent on the way to another view
 // still has to be shown.
 
-import { postAction } from "./api";
+import { ACTION_TIMEOUT_MS, postAction } from "./api";
 import { ApiError, describeError } from "./errors";
 import { type FormRef, sortedArgs } from "./form";
 import { type ActionResult, actionArgs } from "./view";
@@ -33,7 +33,7 @@ export const UNDO_WINDOW_MS = 10_000;
 
 /** How long a post is given to be answered. It is well beyond what a write that
  *  commits and pushes takes, and it bounds how long the top bar can wait. */
-export const POST_DEADLINE_MS = 30_000;
+export const POST_DEADLINE_MS = ACTION_TIMEOUT_MS;
 
 /** A deadline timer this far past its time was held up, because the page was
  *  frozen or throttled, and the post's answer may be queued behind it. */
@@ -465,10 +465,15 @@ export class PendingActions {
 }
 
 /** The running page's actions. Every post is `keepalive`, since the page may be
- *  frozen or closed while one is on its way. */
+ *  frozen or closed while one is on its way. The store keeps the deadline, since
+ *  it allows for a page that was frozen, so the post has none of its own. */
 export const pendingActions = new PendingActions({
   send: ({ view, action, args }, signal) =>
-    postAction(view, action, args, {}, { keepalive: true, signal }),
+    postAction(view, action, args, {}, {
+      keepalive: true,
+      signal,
+      timeoutMs: null,
+    }),
   now: () => Date.now(),
   setTimer: (run, ms) => setTimeout(run, ms),
   clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),

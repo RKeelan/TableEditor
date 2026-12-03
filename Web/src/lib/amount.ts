@@ -6,6 +6,10 @@
 // `tests/amount-cases.json`, so the page and a repository's derivation come to
 // the same figure for the same cell.
 
+/** How many minus signs and parentheses may be nested inside one another, as
+ *  in the crate, whose stack a long run of them would overflow. */
+const MAX_DEPTH = 100;
+
 /** The figure `text` works out to, or null where it is not plain arithmetic.
  *
  *  An optional leading `=` is dropped, then the text is decimal numbers, `+`,
@@ -13,11 +17,14 @@
  *  from left to right. Spaces and commas are ignored, and the typographic
  *  minus `−` reads as `-`. Nothing else is taken: no exponent, no unary plus,
  *  no functions. A result that is not finite, such as a division by zero, is
- *  no figure. */
+ *  no figure, and nor is a sum with more than 100 minus signs and parentheses
+ *  nested inside one another. */
 export function evaluate(text: string): number | null {
   const tokens = withoutEquals(text).replace(/[\s,]/g, "").replace(/−/g, "-");
   if (tokens === "") return null;
   let at = 0;
+  // How many minus signs and parentheses are being read.
+  let depth = 0;
 
   const number = (): number | null => {
     const match = /^(\d+\.?\d*|\.\d+)/.exec(tokens.slice(at));
@@ -26,19 +33,23 @@ export function evaluate(text: string): number | null {
     return Number(match[0]);
   };
   const factor = (): number | null => {
-    if (tokens[at] === "-") {
-      at++;
-      const value = factor();
-      return value === null ? null : -value;
-    }
-    if (tokens[at] === "(") {
-      at++;
-      const value = expr();
+    const opening = tokens[at];
+    if (opening !== "-" && opening !== "(") return number();
+    if (depth === MAX_DEPTH) return null;
+    depth++;
+    at++;
+    let value: number | null;
+    if (opening === "-") {
+      value = factor();
+      if (value === null) return null;
+      value = -value;
+    } else {
+      value = expr();
       if (value === null || tokens[at] !== ")") return null;
       at++;
-      return value;
     }
-    return number();
+    depth--;
+    return value;
   };
   const term = (): number | null => {
     let value = factor();

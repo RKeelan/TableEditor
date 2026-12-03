@@ -144,6 +144,9 @@ export function useCellNote({
     ref: cell,
     onPointerEnter: (e) => {
       if (e.pointerType !== "mouse" || isEditingNote()) return;
+      // The pointer entering a panel the cell opened reaches it through React
+      // too, with the pointer nowhere near the cell.
+      if (!e.currentTarget.matches(":hover")) return;
       if (hovers()) showReadOnly("hover");
     },
     onPointerLeave: (e) => {

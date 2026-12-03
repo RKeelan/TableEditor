@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { postAction } from "../src/lib/api";
 import { NoAnswerError } from "../src/lib/errors";
 
@@ -48,6 +48,23 @@ describe("an action the server does not answer", () => {
     );
     stop.abort();
     await expect(posted).rejects.not.toBeInstanceOf(NoAnswerError);
+  });
+
+  test("is waited for by its caller alone where it sets no deadline", async () => {
+    neverAnswers();
+    const timeout = spyOn(AbortSignal, "timeout");
+    const stop = new AbortController();
+    const posted = postAction(
+      "story",
+      "submit",
+      {},
+      {},
+      { signal: stop.signal, timeoutMs: null },
+    );
+    stop.abort();
+    await expect(posted).rejects.not.toBeInstanceOf(NoAnswerError);
+    expect(timeout).not.toHaveBeenCalled();
+    timeout.mockRestore();
   });
 });
 

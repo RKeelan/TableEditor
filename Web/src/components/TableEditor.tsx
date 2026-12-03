@@ -66,7 +66,7 @@ import {
   saveBanner,
   writeThenRead,
 } from "../lib/save";
-import { type RowTarget, type Tone, savedRowTarget, tableHref } from "../lib/view";
+import { type RowTarget, type Tone, parseTarget, savedRowTarget, tableHref } from "../lib/view";
 import {
   cellReadOnly,
   cellSettings,
@@ -102,6 +102,9 @@ interface Props {
   /** How the table asks the shell for another address, which a parameter's
    *  control does. */
   onAsk: (href: string) => void;
+  /** How the table puts the address back where the question it carries could
+   *  not be asked. */
+  onRestore: (href: string) => void;
   /** What the app serves, so a row's link can say which page it opens. */
   views: readonly { view: string; title: string }[];
   /** How the shell reaches the pending save before it navigates away. */
@@ -124,7 +127,15 @@ interface Reported {
  *  are the first table's; the save badge speaks for every table; and leaving
  *  the page, or asking it about another year, waits for every table to have
  *  written. */
-export function TableEditor({ table, args, onAsk, views, pending, go }: Props) {
+export function TableEditor({
+  table,
+  args,
+  onAsk,
+  onRestore,
+  views,
+  pending,
+  go,
+}: Props) {
   const page = useMemo(() => createPage(), []);
   const [filter, setFilter] = useState("");
   const [filterNote, setFilterNote] = useState(false);
@@ -197,9 +208,14 @@ export function TableEditor({ table, args, onAsk, views, pending, go }: Props) {
     setSwitching(true);
     void writeThenRead(page.tables(), readAll, () => page.pending.failing())
       .then((read) => {
-        if (!read) {
-          window.history.replaceState(null, "", tableHref(table, readUnder.current));
-        }
+        if (read || !live) return;
+        // The question put back is the one the rows on screen answer, so it is
+        // counted as read, and the effect does not read it again.
+        const href = tableHref(table, readUnder.current);
+        const back = parseTarget(href);
+        readKey.current = JSON.stringify(back.kind === "table" ? back.args : {});
+        setSwitching(false);
+        onRestore(href);
       })
       .finally(() => {
         if (live) setSwitching(false);
@@ -207,7 +223,7 @@ export function TableEditor({ table, args, onAsk, views, pending, go }: Props) {
     return () => {
       live = false;
     };
-  }, [askedKey, page, readAll, table]);
+  }, [askedKey, page, readAll, table, onRestore]);
 
   const tables = [table, ...below.map((b) => b.table)];
   const badge = pageBadge(
@@ -1353,6 +1369,12 @@ function Cell({
   // The depth of a shaded cell, which the stylesheet mixes into its tone.
   const tdStyle =
     shade === null ? undefined : ({ "--shade": `${shade}%` } as React.CSSProperties);
+  // A map's or a list's chips wrap, where every other cell is one line.
+  const panelCell = {
+    ...attrs,
+    className: tdCls.replace("whitespace-nowrap", "align-top"),
+    style: tdStyle,
+  };
   const value = row[column.field];
   const label = `${column.label}, row ${position + 1}`;
   const oddTitle =
@@ -1479,7 +1501,7 @@ function Cell({
       <MapCell
         column={column}
         row={row}
-        error={error}
+        cell={panelCell}
         onSet={(col, key, v) => onMapEntry(entry.id, col, key, v)}
         onRemove={(col, key) => onMapEntry(entry.id, col, key, "")}
       />
@@ -1491,7 +1513,7 @@ function Cell({
       <ListCell
         column={column}
         row={row}
-        error={error}
+        cell={panelCell}
         onItems={(col, items) => onListItems(entry.id, col, items)}
       />
     );
@@ -1513,7 +1535,7 @@ function Cell({
           }}
           aria-label={label}
           title={mismatched ? oddTitle : undefined}
-          style={size}
+          style={fill ? { width: "100%" } : undefined}
           className="field h-8"
         >
           {mismatched && <option value={KEEP}>{cellText(column, row, derived)}</option>}

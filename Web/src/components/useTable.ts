@@ -503,25 +503,29 @@ export function useTable({
     [schema],
   );
 
+  // Both are worked out from the refs rather than inside a state updater, which
+  // may run twice, and the refs are moved on at once, so a second press before
+  // the next render starts from what the first one left.
   const onDelete = useCallback((id: number) => {
-    setEntries((prev) => {
-      const removal = removeEntry(prev, id);
-      if (!removal) return prev;
-      setUndoable((stack) => [...stack, { removed: removal.removed, index: removal.index }]);
-      if (undoTimer.current) clearTimeout(undoTimer.current);
-      undoTimer.current = setTimeout(() => setUndoable([]), UNDO_WINDOW);
-      return removal.entries;
-    });
-  }, []);
+    const removal = removeEntry(entriesRef.current, id);
+    if (!removal) return;
+    show(removal.entries);
+    undoableRef.current = [
+      ...undoableRef.current,
+      { removed: removal.removed, index: removal.index },
+    ];
+    setUndoable(undoableRef.current);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setUndoable([]), UNDO_WINDOW);
+  }, [show]);
 
   const undo = useCallback(() => {
-    setUndoable((stack) => {
-      const last = stack[stack.length - 1];
-      if (!last) return stack;
-      setEntries((prev) => restoreEntry(prev, last.removed, last.index));
-      return stack.slice(0, -1);
-    });
-  }, []);
+    const last = undoableRef.current.at(-1);
+    if (!last) return;
+    show(restoreEntry(entriesRef.current, last.removed, last.index));
+    undoableRef.current = undoableRef.current.slice(0, -1);
+    setUndoable(undoableRef.current);
+  }, [show]);
 
   const addRow = useCallback(() => {
     if (!schema) return;

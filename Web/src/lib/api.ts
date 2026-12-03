@@ -179,7 +179,8 @@ export const ACTION_TIMEOUT_MS = 30_000;
  *  `signal` stops waiting for it.
  *
  *  An answer that has not arrived within `timeoutMs` is given up on, and the
- *  promise rejects with a `NoAnswerError`. */
+ *  promise rejects with a `NoAnswerError`. A `timeoutMs` of null sets no
+ *  deadline, for a caller that keeps one of its own. */
 export function postAction(
   view: string,
   action: string,
@@ -188,23 +189,23 @@ export function postAction(
   options: {
     keepalive?: boolean;
     signal?: AbortSignal;
-    timeoutMs?: number;
+    timeoutMs?: number | null;
   } = {},
 ): Promise<ActionResult> {
   const { timeoutMs = ACTION_TIMEOUT_MS, signal, keepalive } = options;
-  const deadline = AbortSignal.timeout(timeoutMs);
+  const deadline = timeoutMs === null ? null : AbortSignal.timeout(timeoutMs);
+  const signals = [signal, deadline].filter((s) => s != null);
   const path = `${api()}/views/${encodeURIComponent(view)}/actions/${encodeURIComponent(action)}`;
   return fetch(`${path}${querySuffix(args)}`, {
     method: "POST",
     headers: JSON_HEADERS,
     body: JSON.stringify({ fields }),
     keepalive,
-    signal:
-      signal === undefined ? deadline : AbortSignal.any([signal, deadline]),
+    signal: signals.length === 0 ? undefined : AbortSignal.any(signals),
   })
     .then((r) => asJson<ActionResult>(r))
     .catch((e: unknown) => {
-      if (deadline.aborted && !signal?.aborted) {
+      if (timeoutMs !== null && deadline?.aborted && !signal?.aborted) {
         throw new NoAnswerError(Math.round(timeoutMs / 1000));
       }
       throw e;

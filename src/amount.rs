@@ -42,7 +42,8 @@ impl Amount {
 /// from left to right. Spaces and commas are ignored, and the typographic
 /// minus `−` reads as `-`. Nothing else is taken: no exponent, no unary plus,
 /// no functions. A result that is not finite, such as a division by zero, is
-/// no figure.
+/// no figure, and nor is a sum with more than 100 minus signs and parentheses
+/// nested inside one another.
 ///
 /// ```
 /// use table_editor::amount::evaluate;
@@ -53,26 +54,43 @@ impl Amount {
 /// assert_eq!(evaluate("5/0"), None);
 /// ```
 pub fn evaluate(text: &str) -> Option<f64> {
-    let trimmed = text.trim();
+    let trimmed = text.trim_matches(is_space);
     let body = trimmed.strip_prefix('=').unwrap_or(trimmed);
     let tokens: Vec<char> = body
         .chars()
-        .filter(|c| !c.is_whitespace() && *c != ',')
+        .filter(|c| !is_space(*c) && *c != ',')
         .map(|c| if c == '\u{2212}' { '-' } else { c })
         .collect();
     if tokens.is_empty() {
         return None;
     }
-    let mut parser = Parser { tokens, at: 0 };
+    let mut parser = Parser {
+        tokens,
+        at: 0,
+        depth: 0,
+    };
     let value = parser.expr()?;
     (parser.at == parser.tokens.len() && value.is_finite()).then_some(value)
 }
+
+/// Whether a character is a space to JavaScript's `\s` and `trim`, which is
+/// what the page reads an amount with.
+fn is_space(c: char) -> bool {
+    (c.is_whitespace() && c != '\u{85}') || c == '\u{FEFF}'
+}
+
+/// How many minus signs and parentheses may be nested inside one another. The
+/// reader recurses once for each, so the limit is what keeps a long run of
+/// them from overflowing the stack.
+const MAX_DEPTH: usize = 100;
 
 /// A recursive-descent reader over the characters left once spaces and commas
 /// are gone.
 struct Parser {
     tokens: Vec<char>,
     at: usize,
+    /// How many minus signs and parentheses are being read.
+    depth: usize,
 }
 
 impl Parser {
@@ -112,22 +130,27 @@ impl Parser {
 
     /// A number, a parenthesised sum, or either after a unary minus.
     fn factor(&mut self) -> Option<f64> {
-        match self.peek()? {
-            '-' => {
-                self.at += 1;
-                Some(-self.factor()?)
-            }
-            '(' => {
-                self.at += 1;
-                let value = self.expr()?;
-                if self.peek() != Some(')') {
-                    return None;
-                }
-                self.at += 1;
-                Some(value)
-            }
-            _ => self.number(),
+        let opening = self.peek()?;
+        if !matches!(opening, '-' | '(') {
+            return self.number();
         }
+        if self.depth == MAX_DEPTH {
+            return None;
+        }
+        self.depth += 1;
+        self.at += 1;
+        let value = if opening == '-' {
+            -self.factor()?
+        } else {
+            let value = self.expr()?;
+            if self.peek() != Some(')') {
+                return None;
+            }
+            self.at += 1;
+            value
+        };
+        self.depth -= 1;
+        Some(value)
     }
 
     /// Digits with at most one point among or before them: `12`, `12.`,

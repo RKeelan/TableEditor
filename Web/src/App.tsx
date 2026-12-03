@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type AppPayload, getApp } from "./lib/api";
 import { describeError } from "./lib/errors";
 import { holdsTable, pendingActions } from "./lib/pending";
@@ -88,6 +88,13 @@ export function App() {
     window.history.pushState(null, "", href);
     setSearch(href);
   };
+
+  /** Put the address back to the question the page still answers, in place of
+   *  the one Back or Forward asked. */
+  const restore = useCallback((href: string) => {
+    window.history.replaceState(null, "", href);
+    setSearch(href);
+  }, []);
 
   const asked = parseTarget(search);
   const target = app ? resolveTarget(app, asked) : null;
@@ -215,6 +222,7 @@ export function App() {
               table={target.name}
               args={target.args}
               onAsk={ask}
+              onRestore={restore}
               views={app.views ?? []}
               pending={pending}
               go={go}

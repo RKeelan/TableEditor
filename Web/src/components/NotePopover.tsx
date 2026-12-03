@@ -97,10 +97,12 @@ export function useNote(text: string | null): {
   // A tap is told apart from a click by the pointer that pressed, since the
   // click that follows a tap does not say so in every browser.
   const pressedBy = useRef("mouse");
-  // A note whose cell has gone, or whose text has, is shut.
+  // A note whose cell has gone, or whose text has changed or gone, is shut. The
+  // anchor is the cell this last showed a note on, so no other cell's note is.
+  const anchored = useRef<HTMLElement | null>(null);
   useEffect(
     () => () => {
-      if (open !== null && !open.anchor.isConnected) hideNote();
+      if (anchored.current) hideNote(anchored.current);
     },
     [text],
   );
@@ -111,6 +113,7 @@ export function useNote(text: string | null): {
     handlers: {
       onPointerEnter: (e) => {
         if (e.pointerType === "mouse" && hovers() && !isEditingNote()) {
+          anchored.current = e.currentTarget;
           showNote({ anchor: e.currentTarget, content, via: "hover" });
         }
       },
@@ -130,6 +133,7 @@ export function useNote(text: string | null): {
           return;
         }
         e.preventDefault();
+        anchored.current = anchor;
         showNote({ anchor, content, via: "tap" });
       },
     },

@@ -81,29 +81,49 @@ pub(crate) fn handle(
     let method = request.method().clone();
     let path = request.url().split('?').next().unwrap_or("").to_string();
 
-    if method == Method::Get && path == "/api/health" {
-        return respond_json(request, health_payload(app));
-    }
-    if method == Method::Post && path == "/api/shutdown" {
-        respond_json(request, Ok(r#"{"status":"stopping"}"#.to_string()))?;
-        std::process::exit(0);
-    }
-    if method == Method::Get && path == "/api/app" {
-        // The page asks this once as it loads, which is what makes it the
-        // moment the page is opened. The shell is described whether or not
-        // there are tables to be found, so the hook is skipped rather than
-        // the answer failed where there are none.
-        if let Ok(ctx) = context(named) {
-            app.page_opened(&ctx);
+    match path.as_str() {
+        "/api/health" => {
+            if method != Method::Get {
+                return respond_json(request, Err(wrong_method()));
+            }
+            return respond_json(request, health_payload(app));
         }
-        return respond_json(request, app_payload(app));
+        "/api/shutdown" => {
+            if method != Method::Post {
+                return respond_json(request, Err(wrong_method()));
+            }
+            // Held to where it came from, as a write is, but not to the
+            // content type, which the launcher's own probe does not send.
+            if !is_from_our_page(&request) {
+                return respond_json(
+                    request,
+                    Err(ApiError::new(
+                        403,
+                        "a shutdown has to come from a page this server served",
+                    )),
+                );
+            }
+            respond_json(request, Ok(r#"{"status":"stopping"}"#.to_string()))?;
+            std::process::exit(0);
+        }
+        "/api/app" => {
+            if method != Method::Get {
+                return respond_json(request, Err(wrong_method()));
+            }
+            // The page asks this once as it loads, which is what makes it the
+            // moment the page is opened. The shell is described whether or not
+            // there are tables to be found, so the hook is skipped rather than
+            // the answer failed where there are none.
+            if let Ok(ctx) = context(named) {
+                app.page_opened(&ctx);
+            }
+            return respond_json(request, app_payload(app));
+        }
+        _ => {}
     }
     if let Some((view, action)) = parse_action_route(app, &path) {
         if method != Method::Post {
-            return respond_json(
-                request,
-                Err(ApiError::new(405, "method not allowed for this endpoint")),
-            );
+            return respond_json(request, Err(wrong_method()));
         }
         let args = parse_query(request.url());
         let result = match refuse_write(&request) {
@@ -118,10 +138,7 @@ pub(crate) fn handle(
     }
     if let Some(view) = parse_view_route(app, &path) {
         if method != Method::Get {
-            return respond_json(
-                request,
-                Err(ApiError::new(405, "method not allowed for this endpoint")),
-            );
+            return respond_json(request, Err(wrong_method()));
         }
         let args = parse_query(request.url());
         let result = context(named).and_then(|ctx| view.handle_get(&args, &ctx));
@@ -166,6 +183,11 @@ pub(crate) fn handle(
         );
     }
     respond(request, 404, TEXT, b"not found")
+}
+
+/// A request whose path is an endpoint and whose method it does not take.
+fn wrong_method() -> ApiError {
+    ApiError::new(405, "method not allowed for this endpoint")
 }
 
 /// Every answer under `/api/` is a live read of a file, and none of them is
@@ -368,7 +390,7 @@ fn dispatch(
     named: Option<&Path>,
 ) -> Result<String, ApiError> {
     let Some(action) = action(method, route.endpoint) else {
-        return Err(ApiError::new(405, "method not allowed for this endpoint"));
+        return Err(wrong_method());
     };
 
     let body = match action {
@@ -564,12 +586,7 @@ fn read_body(request: &mut Request) -> Result<String, ApiError> {
 /// have open elsewhere driving a write into those tables; it cannot read the
 /// answer to one, and it does not need to.
 fn refuse_write(request: &Request) -> Option<ApiError> {
-    let from_page = from_our_page(
-        header(request, "Sec-Fetch-Site"),
-        header(request, "Origin"),
-        header(request, "Host"),
-    );
-    if !from_page {
+    if !is_from_our_page(request) {
         return Some(ApiError::new(
             403,
             "a write has to come from a page this server served",
@@ -582,6 +599,16 @@ fn refuse_write(request: &Request) -> Option<ApiError> {
             format!("a write has to be sent as {JSON}"),
         )),
     }
+}
+
+/// Whether a request's headers say it may have come from a page this server
+/// served; see [`from_our_page`].
+fn is_from_our_page(request: &Request) -> bool {
+    from_our_page(
+        header(request, "Sec-Fetch-Site"),
+        header(request, "Origin"),
+        header(request, "Host"),
+    )
 }
 
 /// The value of one header, or nothing where the request carried none. The

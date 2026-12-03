@@ -2,11 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { type Column, type Row, optionLabel } from "../lib/schema";
 import { cellMismatch, chipStyle, chipValueStyle, chipsFor, listItems } from "../lib/rows";
+import { hideNote, isEditingNote } from "./NotePopover";
 
 interface Props {
   column: Column;
   row: Row;
-  error: boolean;
+  /** What the cell's own element carries, as any other cell's does: its classes,
+   *  its note's handlers, and its tone. */
+  cell: React.ComponentProps<"td">;
   onItems: (column: Column, items: readonly string[]) => void;
 }
 
@@ -26,7 +29,7 @@ const PANEL_WIDTH = 256;
  *  The panel is rendered into the document body for the reason a map cell's
  *  is: the cell lives in a pane that scrolls in both directions and would
  *  otherwise clip it. */
-export function ListCell({ column, row, error, onItems }: Props) {
+export function ListCell({ column, row, cell, onItems }: Props) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<Placement | null>(null);
   const [typed, setTyped] = useState("");
@@ -117,17 +120,15 @@ export function ListCell({ column, row, error, onItems }: Props) {
   };
 
   return (
-    <td
-      className={
-        "py-1 pr-3 align-top" +
-        (error ? " cell-error" : "") +
-        (mismatched ? " cell-mismatch" : "")
-      }
-    >
+    <td {...cell}>
       <button
         ref={trigger}
         type="button"
-        onClick={() => setOpen((was) => !was)}
+        onClick={() => {
+          // A note shown by the pointer would stay over the panel.
+          if (!isEditingNote()) hideNote();
+          setOpen((was) => !was);
+        }}
         aria-label={`${column.label}, ${items.length} item${items.length === 1 ? "" : "s"}`}
         aria-haspopup="dialog"
         aria-expanded={open}

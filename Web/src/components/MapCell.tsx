@@ -10,11 +10,14 @@ import {
   chipsFor,
   mapEntries,
 } from "../lib/rows";
+import { hideNote, isEditingNote } from "./NotePopover";
 
 interface Props {
   column: Column;
   row: Row;
-  error: boolean;
+  /** What the cell's own element carries, as any other cell's does: its classes,
+   *  its note's handlers, and its tone. */
+  cell: React.ComponentProps<"td">;
   onSet: (column: Column, key: string, value: string) => void;
   onRemove: (column: Column, key: string) => void;
 }
@@ -37,7 +40,7 @@ const PANEL_WIDTH = 288;
  *  otherwise clip it, and on a narrow screen put the Add button out of reach.
  *  It is placed against the trigger and then pushed back inside the
  *  viewport if it would hang off any edge. */
-export function MapCell({ column, row, error, onSet, onRemove }: Props) {
+export function MapCell({ column, row, cell, onSet, onRemove }: Props) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<Placement | null>(null);
   const [newKey, setNewKey] = useState("");
@@ -137,17 +140,15 @@ export function MapCell({ column, row, error, onSet, onRemove }: Props) {
   };
 
   return (
-    <td
-      className={
-        "py-1 pr-3 align-top" +
-        (error ? " cell-error" : "") +
-        (mismatched ? " cell-mismatch" : "")
-      }
-    >
+    <td {...cell}>
       <button
         ref={trigger}
         type="button"
-        onClick={() => setOpen((was) => !was)}
+        onClick={() => {
+          // A note shown by the pointer would stay over the panel.
+          if (!isEditingNote()) hideNote();
+          setOpen((was) => !was);
+        }}
         aria-label={`${column.label}, ${entries.length} entr${entries.length === 1 ? "y" : "ies"}`}
         aria-haspopup="dialog"
         aria-expanded={open}
