@@ -29,7 +29,6 @@ import {
   nextSort,
   openBoxPlacement,
   parseFilter,
-  removeMapEntry,
   rowMatches,
   rowMuted,
   selectOptions,
@@ -260,13 +259,13 @@ describe("map cells", () => {
 
   test("remove an entry whose value is cleared", () => {
     const row: Row = { shelved: { hb: "one", Central: "Several" } };
-    const next = removeMapEntry(row, shelved, "hb", schemaOf());
+    const next = writeMapEntry(row, shelved, "hb", "", schemaOf());
     expect(next.shelved).toEqual({ Central: "Several" });
   });
 
   test("write a map that empties as an absent field", () => {
     const row: Row = { title: "Moss", shelved: { hb: "one" } };
-    const next = removeMapEntry(row, shelved, "hb", schemaOf());
+    const next = writeMapEntry(row, shelved, "hb", "", schemaOf());
     expect(next).toEqual({ title: "Moss" });
   });
 });

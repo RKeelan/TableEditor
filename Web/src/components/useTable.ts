@@ -582,5 +582,3 @@ export function useTable({
     moveRow,
   };
 }
-
-export type TableState = ReturnType<typeof useTable>;

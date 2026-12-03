@@ -83,7 +83,7 @@ export function NoteLayer() {
 
 /** Whether the pointer that can hover is the one in use: a mouse or a
  *  trackpad, rather than a finger. */
-function hovers(): boolean {
+export function hovers(): boolean {
   return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 }
 

@@ -368,16 +368,6 @@ export function writeListItems(
   return next;
 }
 
-/** Remove one entry, which is the same as clearing its value. */
-export function removeMapEntry(
-  row: Row,
-  column: Column,
-  key: string,
-  schema: Schema,
-): Row {
-  return writeMapEntry(row, column, key, "", schema);
-}
-
 // ── Reading ─────────────────────────────────────────────────────────────────
 
 /** What one row's derivation holds for a computed column. */

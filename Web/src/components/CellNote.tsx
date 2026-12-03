@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { noteColumns, noteFlagRaw, noteMarked, storedNote } from "../lib/cells";
 import { selectOptions } from "../lib/rows";
 import type { CellSettings, Column, Row, Schema } from "../lib/schema";
-import { hideNote, isEditingNote, refreshNote, showNote } from "./NotePopover";
+import { hideNote, hovers, isEditingNote, refreshNote, showNote } from "./NotePopover";
 
 /** How long a finger rests on an unmarked cell before its note opens. */
 const LONG_PRESS = 500;
@@ -29,12 +29,12 @@ export function useCellNote({
 }: {
   column: Column;
   row: Row;
-  schema: Schema | undefined;
+  schema: Schema;
   settings: CellSettings;
   /** Whether the cell is showing an underlay, whose tint is its mark. */
   underlaid: boolean;
-  /** Write the cell's note; absent where notes cannot be written. */
-  onNote: ((text: string) => void) | undefined;
+  /** Write the cell's note. */
+  onNote: (text: string) => void;
   /** Write a column drawn in the note, as its own cell would be written. */
   onCell: (column: Column, raw: string) => void;
 }): {
@@ -59,12 +59,11 @@ export function useCellNote({
     };
   }, []);
 
-  const notesOf = schema?.notes_in !== undefined && column.notes === true ? schema : null;
-  const takesNotes = notesOf !== null;
+  const notesOf = schema.notes_in !== undefined && column.notes === true ? schema : null;
+  const editable = notesOf !== null;
   const inNote = notesOf ? noteColumns(notesOf.columns, column.field) : [];
   const text = notesOf ? storedNote(notesOf, row, column.field) : "";
-  const marked = takesNotes ? noteMarked(text, settings, underlaid) : settings.note !== undefined && !underlaid;
-  const editable = takesNotes && onNote !== undefined;
+  const marked = noteMarked(text, settings, underlaid);
 
   // What the note says, read-only. Nothing at all is no note to show.
   const facts = inNote.flatMap((other) => {
@@ -107,7 +106,7 @@ export function useCellNote({
         aria-label={`Note, ${column.label}`}
         value={text}
         data-autofocus
-        onChange={(e) => onNote?.(e.target.value)}
+        onChange={(e) => onNote(e.target.value)}
         className="note-box"
       />
     </>
@@ -145,7 +144,7 @@ export function useCellNote({
     ref: cell,
     onPointerEnter: (e) => {
       if (e.pointerType !== "mouse" || isEditingNote()) return;
-      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) showReadOnly("hover");
+      if (hovers()) showReadOnly("hover");
     },
     onPointerLeave: (e) => {
       if (!isEditingNote()) hideNote(e.currentTarget);

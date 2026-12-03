@@ -6,7 +6,6 @@ import { cellMismatch, chipStyle, chipValueStyle, chipsFor, listItems } from "..
 interface Props {
   column: Column;
   row: Row;
-  rowId: number;
   error: boolean;
   onItems: (column: Column, items: readonly string[]) => void;
 }
@@ -27,7 +26,7 @@ const PANEL_WIDTH = 256;
  *  The panel is rendered into the document body for the reason a map cell's
  *  is: the cell lives in a pane that scrolls in both directions and would
  *  otherwise clip it. */
-export function ListCell({ column, row, rowId, error, onItems }: Props) {
+export function ListCell({ column, row, error, onItems }: Props) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<Placement | null>(null);
   const [typed, setTyped] = useState("");
@@ -176,7 +175,6 @@ export function ListCell({ column, row, rowId, error, onItems }: Props) {
               ref={panel}
               role="dialog"
               aria-label={`${column.label} items`}
-              data-list-panel={rowId}
               className="popover"
               style={{
                 left: place?.left ?? -9999,

@@ -78,7 +78,7 @@ const PLAIN = /^-?(\d+\.?\d*|\.\d+)$/;
 export type AmountEdit =
   | { kind: "clear" }
   | { kind: "number"; value: number }
-  | { kind: "sum"; text: string; value: number }
+  | { kind: "sum"; text: string }
   | { kind: "invalid" };
 
 /** What typing `text` into an amount cell writes: nothing typed clears it, a
@@ -92,7 +92,7 @@ export function amountEdit(text: string): AmountEdit {
   const body = withoutEquals(text);
   const plain = body.replace(/[\s,]/g, "").replace(/−/g, "-");
   if (PLAIN.test(plain)) return { kind: "number", value: Number(plain) };
-  return { kind: "sum", text: body, value };
+  return { kind: "sum", text: body };
 }
 
 /** The figure a stored amount stands for: a finite number as it is, a string

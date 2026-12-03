@@ -1016,19 +1016,17 @@ interface RowProps {
   onDelete: (id: number) => void;
   onDragStart: () => void;
   onDrop: () => void;
-  /** The table's schema, for its notes and its cells' settings. A row given
-   *  none draws neither. */
-  schema?: Schema;
-  /** Write the note on one of the row's cells; absent where notes are read
-   *  but not written. */
-  onNote?: (id: number, field: string, text: string) => void;
+  /** The table's schema, for its notes and its cells' settings. */
+  schema: Schema;
+  /** Write the note on one of the row's cells. */
+  onNote: (id: number, field: string, text: string) => void;
 }
 
 function TableRow(p: RowProps) {
   const target = p.target;
   // A row with nothing in it to edit is worked out elsewhere, so it is not
   // deleted or moved from the page: it has no delete button or drag handle.
-  const locked = p.schema !== undefined && rowReadOnly(p.schema, p.columns, p.derived);
+  const locked = rowReadOnly(p.schema, p.columns, p.derived);
   const rowErr = p.errTitle.length > 0;
   // A sticky cell needs a background of its own, since the rest of the row
   // slides underneath it.
@@ -1292,8 +1290,8 @@ interface CellProps {
   onMapEntry: (id: number, column: Column, key: string, value: string) => void;
   onListItems: (id: number, column: Column, items: readonly string[]) => void;
   /** The table's schema, for the cell's note and its settings. */
-  schema?: Schema;
-  onNote?: (id: number, field: string, text: string) => void;
+  schema: Schema;
+  onNote: (id: number, field: string, text: string) => void;
 }
 
 /** The value a boolean select shows when the cell holds something that is not
@@ -1323,7 +1321,7 @@ function Cell({
   // What the derivation says about this cell, the figure it stands in for a
   // blank one with, and the figure it works out for it. The underlay is
   // judged against the row on screen, so it goes on the first keystroke.
-  const settings = schema ? cellSettings(schema, derived, column.field) : {};
+  const settings = cellSettings(schema, derived, column.field);
   const underlay = underlayOf(column, row[column.field], settings);
   const worked = figureOf(column, settings);
   const note = useCellNote({
@@ -1332,7 +1330,7 @@ function Cell({
     schema,
     settings,
     underlaid: underlay !== null,
-    onNote: onNote && ((text) => onNote(entry.id, column.field, text)),
+    onNote: (text) => onNote(entry.id, column.field, text),
     onCell: (other, raw) => onCell(entry.id, other, raw),
   });
   const tone = settings.tone;
@@ -1481,7 +1479,6 @@ function Cell({
       <MapCell
         column={column}
         row={row}
-        rowId={entry.id}
         error={error}
         onSet={(col, key, v) => onMapEntry(entry.id, col, key, v)}
         onRemove={(col, key) => onMapEntry(entry.id, col, key, "")}
@@ -1494,7 +1491,6 @@ function Cell({
       <ListCell
         column={column}
         row={row}
-        rowId={entry.id}
         error={error}
         onItems={(col, items) => onListItems(entry.id, col, items)}
       />

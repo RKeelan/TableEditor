@@ -226,8 +226,8 @@ pub(crate) enum Occupant {
     /// A table editor that answered `{"status":"ok"}` and nothing else, which
     /// is how one built before health bodies named the app answers.
     Unnamed,
-    /// Something else, described well enough to say so.
-    Foreign(&'static str),
+    /// Something that is not a table editor.
+    Foreign,
 }
 
 /// What is not this editor, put into words for an error message.
@@ -251,21 +251,21 @@ pub(crate) fn occupant(port: u16) -> Occupant {
 /// business shutting it down.
 fn classify(status: u16, body: &str) -> Occupant {
     if status != 200 {
-        return Occupant::Foreign(NOT_AN_EDITOR);
+        return Occupant::Foreign;
     }
     let Ok(serde_json::Value::Object(health)) = serde_json::from_str::<serde_json::Value>(body)
     else {
-        return Occupant::Foreign(NOT_AN_EDITOR);
+        return Occupant::Foreign;
     };
     if health.get("status").and_then(|s| s.as_str()) != Some("ok") {
-        return Occupant::Foreign(NOT_AN_EDITOR);
+        return Occupant::Foreign;
     }
     match health.get("app").map(|app| app.as_str()) {
         Some(Some(app)) => Occupant::Editor(app.to_string()),
         // An `app` that is not a string is not an editor this understands.
-        Some(None) => Occupant::Foreign(NOT_AN_EDITOR),
+        Some(None) => Occupant::Foreign,
         None if health.len() == 1 => Occupant::Unnamed,
-        None => Occupant::Foreign(NOT_AN_EDITOR),
+        None => Occupant::Foreign,
     }
 }
 
@@ -296,8 +296,10 @@ pub(crate) fn occupied(port: u16, occupant: &Occupant, app: &str, doing: &str) -
             "port {port} is serving {UNNAMED_EDITOR}, so it cannot be told apart from another \
              app's; {doing}. Pass --restart to replace it, or --port to use a different one."
         ),
-        Occupant::Foreign(what) => {
-            anyhow!("port {port} is serving {what}; {doing}. Pass --port to use a different one.")
+        Occupant::Foreign => {
+            anyhow!(
+                "port {port} is serving {NOT_AN_EDITOR}; {doing}. Pass --port to use a different one."
+            )
         }
         Occupant::Vacant => anyhow!("port {port} is free"),
     }
@@ -520,18 +522,11 @@ mod tests {
             r#"["status","ok"]"#,
             "not json",
         ] {
-            assert_eq!(
-                classify(200, body),
-                Occupant::Foreign(NOT_AN_EDITOR),
-                "{body}"
-            );
+            assert_eq!(classify(200, body), Occupant::Foreign, "{body}");
         }
 
         // An answer that is not a 200 is nothing of ours whatever it says.
-        assert_eq!(
-            classify(503, r#"{"status":"ok"}"#),
-            Occupant::Foreign(NOT_AN_EDITOR)
-        );
+        assert_eq!(classify(503, r#"{"status":"ok"}"#), Occupant::Foreign);
     }
 
     #[test]
@@ -547,7 +542,7 @@ mod tests {
         assert!(!serves(&library, "Archive"));
         assert!(!serves(&Occupant::Vacant, "Library"));
         assert!(!serves(&Occupant::Unnamed, "Library"));
-        assert!(!serves(&Occupant::Foreign(NOT_AN_EDITOR), "Library"));
+        assert!(!serves(&Occupant::Foreign, "Library"));
     }
 
     #[test]
@@ -563,7 +558,7 @@ mod tests {
             &Occupant::Editor("Archive".to_string()),
             "Library"
         ));
-        assert!(!replaceable(&Occupant::Foreign(NOT_AN_EDITOR), "Library"));
+        assert!(!replaceable(&Occupant::Foreign, "Library"));
         assert!(!replaceable(&Occupant::Vacant, "Library"));
     }
 

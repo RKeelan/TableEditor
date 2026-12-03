@@ -318,7 +318,6 @@ export function DetailPage({
         <FormBlock
           key={opening.id}
           found={open}
-          identity={opening.identity}
           opening={opening}
           forms={forms}
         />
@@ -561,7 +560,6 @@ function RowBlock({
           <FormBlock
             key={forms.opening.id}
             found={{ form: inline, section, row, gone: false }}
-            identity={forms.opening.identity}
             opening={forms.opening}
             forms={forms}
           />
@@ -644,20 +642,18 @@ function ButtonControl({
  *  does are `lib/form.ts`'s to say. */
 function FormBlock({
   found,
-  identity,
   opening,
   forms,
 }: {
   /** The form as the page now has it, or as it was last seen where the page
    *  no longer has it. */
   found: Found & { gone: boolean };
-  identity: string;
   opening: Opening;
   forms: Forms;
 }) {
   const { form, gone } = found;
   const group = useId();
-  const key = draftKey(forms.view, forms.args, identity);
+  const key = draftKey(forms.view, forms.args, opening.identity);
   const start = formValues(form.fields);
   const [held, setHeld] = useState<Editing>(() =>
     drafts.opening(key, form.fields),
