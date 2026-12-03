@@ -833,8 +833,8 @@ impl TableLogic for Purchases {
     ///
     /// Above the table, a card of what was spent, one of what has not arrived
     /// yet, and one of what the year's donations came to, read from the
-    /// Donations table below, and a small table of each branch's share of the
-    /// spending.
+    /// Donations table below, a small table of each branch's share of the
+    /// spending, and another, in a row of its own, of what went to each supplier.
     /// Where `LIBRARY_DOCK` is set, the cards are docked at the foot of the
     /// window instead.
     fn overview(&self, rows: &[Purchase], ctx: &Context) -> Result<Overview, ApiError> {
@@ -873,6 +873,26 @@ impl TableLogic for Purchases {
             json!({ "branch": branch.name, "spent": here, "share": share })
         }))?;
 
+        // A row of its own, beneath the branches.
+        let by_supplier = Section::new([
+            Column::string("supplier", "Supplier").wide(),
+            Column::number("spent", "Spent").format(money()),
+        ])
+        .rows(
+            suppliers()
+                .iter()
+                .map(|option| (option.value.as_str(), option.label.as_deref()))
+                .chain([("", Some("Not recorded"))])
+                .map(|(code, label)| {
+                    let here: f64 = rows
+                        .iter()
+                        .filter(|row| row.supplier == code)
+                        .filter_map(Purchase::spent)
+                        .sum();
+                    json!({ "supplier": label.unwrap_or(code), "spent": here })
+                }),
+        )?;
+
         let overview =
             Overview::new()
                 .groups(branches.iter().map(|branch| {
@@ -902,7 +922,9 @@ impl TableLogic for Purchases {
                     },
                 ))
                 .card(Card::new("Donated").figure(donated, in_cad()))
-                .section(by_branch);
+                .section(by_branch)
+                .new_section_row()
+                .section(by_supplier);
         Ok(if std::env::var_os("LIBRARY_DOCK").is_some() {
             overview.dock_cards()
         } else {
@@ -1266,10 +1288,9 @@ impl ViewLogic for OnLoan {
 
 // ── The Spending view, a year of each branch's spending by month ────────────
 
-/// What each branch with a budget spends in each month of this year: what it
-/// bought, from the Purchases table, and its standing costs, worked out from
-/// its budget. The months from this one on have not closed, so they are
-/// estimates. Each branch is a frozen section, wide enough to scroll sideways
+/// What each branch with a budget spends in each month of the year of the latest
+/// purchase: what it bought, from the Purchases table, and its standing costs,
+/// worked out from its budget. The months after that purchase are estimates. Each branch is a frozen section, wide enough to scroll sideways
 /// on a phone, and the year's figures are cards docked at the foot of the
 /// window.
 struct Spending;
@@ -1317,12 +1338,19 @@ impl ViewLogic for Spending {
     fn render(&self, _args: &ViewArgs, ctx: &Context) -> Result<ViewData, ApiError> {
         let branches: Vec<Branch> = ctx.optional_rows(BRANCHES_FILE)?;
         let purchases: Vec<Purchase> = ctx.optional_rows(PURCHASES_FILE)?;
-        let today = civil_from_days(today());
-        let year = &today[..4];
-        let this_month: usize = today[5..7].parse().unwrap_or(1);
+        // The latest purchase is what says how far the records go, so the page
+        // reads the same whenever it is opened.
+        let latest = purchases
+            .iter()
+            .map(|p| p.ordered.as_str())
+            .filter(|ordered| days_from_civil(ordered).is_some())
+            .max()
+            .map_or_else(|| civil_from_days(today()), str::to_string);
+        let year = &latest[..4];
+        let last_month: usize = latest[5..7].parse().unwrap_or(12);
 
         let mut data = ViewData::new().note(format!(
-            "Each branch's spending in {year}, by month. The months from this one on are estimates."
+            "Each branch's spending in {year}, by month. The months after the latest purchase are estimates."
         ));
         let (mut spent, mut forecast, mut budgets) = (0.0, 0.0, 0.0);
         for (k, branch) in branches.iter().enumerate() {
@@ -1361,7 +1389,7 @@ impl ViewLogic for Spending {
                 to_date += total;
                 row["total"] = json!(total);
                 row["to_date"] = json!(to_date);
-                if m + 1 >= this_month {
+                if m + 1 > last_month {
                     row["forecast"] = json!(true);
                     forecast += total;
                 } else {

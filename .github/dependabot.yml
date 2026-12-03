@@ -17,3 +17,12 @@ updates:
       github-actions:
         patterns:
           - "*"
+
+  - package-ecosystem: "bun"
+    directory: "/Web"
+    schedule:
+      interval: "monthly"
+    groups:
+      bun:
+        patterns:
+          - "*"

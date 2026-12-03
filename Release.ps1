@@ -4,7 +4,7 @@
     Package the crate for crates.io, and publish it when told to.
 
 .DESCRIPTION
-    Builds the browser bundle, packages the crate, and checks that the page
+    Builds and tests the browser bundle, packages the crate, and checks that the page
     inside the package is the built editor rather than the placeholder the
     crate embeds when the bundle is absent. Without -Publish it stops at a dry
     run, which is what CI runs on every change.
@@ -90,6 +90,7 @@ if ($Publish) {
 
 Write-Host "› Building the browser bundle" -ForegroundColor Cyan
 ./Deploy.ps1
+Invoke-Step "Testing the browser bundle" { bun test --cwd Web }
 if ($Publish) { Assert-CleanTree -When "after the build" }
 
 Write-Host "Packaging table-editor $version" -ForegroundColor Cyan
@@ -118,8 +119,9 @@ if (-not (Test-Path -LiteralPath $path)) { throw "cargo unpacked no $path to ver
 $bytes = [System.IO.File]::ReadAllBytes($path)
 $page = [System.Text.Encoding]::UTF8.GetString($bytes)
 
-# The same properties Web/test/bundle.test.ts holds the built page to, asked of
-# the artefact that is about to be uploaded.
+# Web/test/bundle.test.ts has held the built page to more than this. What is
+# asked here is whether the package carries that page, rather than the
+# placeholder or a page from somewhere else.
 $failures = @()
 if (-not $page.StartsWith("<!doctype html>")) { $failures += "it does not start with a doctype" }
 if ($page -notmatch '<div id="root">') { $failures += "it has no root element, so it is not the editor" }
