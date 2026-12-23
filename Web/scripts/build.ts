@@ -24,6 +24,9 @@ const result = await Bun.build({
   minify: true,
   // Selects React's production build.
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  // Keep the syntax older browsers understand, such as `min-width` media queries,
+  // which Bun would otherwise rewrite for its newer default targets.
+  cssTarget: ["chrome87", "edge88", "firefox78", "safari14"],
 });
 
 const [built, ...others] = result.outputs;
