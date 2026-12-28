@@ -10,6 +10,7 @@
 // overview's.
 
 import type { RowEntry } from "./entries";
+import { perKey, perRow } from "./perRow";
 import { cellFigure, cellText, newRow } from "./rows";
 import type { Column, Derived, Overview, Row, RowGroup, Schema } from "./schema";
 
@@ -185,6 +186,10 @@ export function groupTextOf(
 /** The deepest a shaded row is drawn, as a percentage of the `info` tone. */
 export const DEEPEST_SHADE = 30;
 
+const shadedFigures = perKey((column: Column) =>
+  perRow((row, derived) => cellFigure(column, row, derived)),
+);
+
 /** How deep each row is shaded under a column that names `shaded_within`, as
  *  a percentage of the `info` tone from 0 to DEEPEST_SHADE, index for index
  *  with `rows`: null for a row outside the groups the column names, and in
@@ -201,9 +206,10 @@ export function shadeDepths(
 ): (number | null)[] {
   const field = schema.group_by;
   const within = new Set(column.shaded_within ?? []);
+  const figureOf = shadedFigures(column);
   const figures = rows.map((row, i) =>
     field !== undefined && within.has(groupKey(row, field))
-      ? Math.max(cellFigure(column, row, derived[i]) ?? 0, 0)
+      ? Math.max(figureOf(row, column.type === "computed" ? derived[i] : null) ?? 0, 0)
       : null,
   );
   const largest = Math.max(0, ...figures.map((figure) => figure ?? 0));

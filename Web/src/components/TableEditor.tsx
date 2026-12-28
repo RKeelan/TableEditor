@@ -2,14 +2,17 @@ import {
   type ReactNode,
   type RefObject,
   createContext,
+  memo,
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import type { TableGet } from "../lib/api";
 import { amountEdit, amountEditText, isSum } from "../lib/amount";
 import { dateEdit } from "../lib/dates";
@@ -20,6 +23,7 @@ import {
   numberParts,
   parseEditText,
 } from "../lib/format";
+import { tableLines } from "../lib/drawn";
 import {
   type DrawnGroup,
   fallbackTitle,
@@ -34,6 +38,7 @@ import {
   type Column,
   type Derived,
   type NumberFormat,
+  type Row,
   type Schema,
   type ValidationError,
 } from "../lib/schema";
@@ -66,8 +71,9 @@ import {
   saveBanner,
   writeThenRead,
 } from "../lib/save";
-import { type RowTarget, type Tone, parseTarget, savedRowTarget, tableHref } from "../lib/view";
+import { type Tone, parseTarget, savedRowTarget, tableHref } from "../lib/view";
 import {
+  cellEntered,
   cellReadOnly,
   cellSettings,
   figureOf,
@@ -85,6 +91,7 @@ import { selectOnFocus, typedInto } from "./parts";
 import { SpeakButton } from "./SpeakButton";
 import { CardDock, Summary } from "./Summary";
 import { useAutoReload } from "./useAutoReload";
+import { useDrawnLines } from "./useDrawnLines";
 import { useTable } from "./useTable";
 import { useTableParams } from "./useTableParams";
 
@@ -94,6 +101,9 @@ const NO_COLUMNS: Column[] = [];
  *  datalist when two tables on a page name one alike. */
 const TableScope = createContext("");
 const NO_FILLS: ReadonlySet<string> = new Set();
+const NO_SHADES: Shades = new Map();
+const NO_SAVED: ReadonlyMap<number, Row> = new Map();
+const NO_ERRORS: readonly ValidationError[] = [];
 
 interface Props {
   table: string;
@@ -371,14 +381,18 @@ function TableSection({
     return byLine;
   }, [errors]);
 
+  // What a list completes from follows the rows once the page has drawn them,
+  // so that sorting every row's text holds up neither a keystroke nor the first
+  // draw.
+  const settledEntries = useDeferredValue(entries);
   const datalists = useMemo(() => {
     const out: Record<string, readonly string[]> = {};
-    const rows = entryRows(entries);
+    const rows = entryRows(settledEntries);
     for (const [id, list] of Object.entries(schema?.datalists ?? {})) {
       out[id] = datalistOptions(list, rows);
     }
     return out;
-  }, [schema, entries]);
+  }, [schema, settledEntries]);
 
   const filter = first?.filter ?? "";
   const plan = useMemo(() => parseFilter(filter, columns), [filter, columns]);
@@ -401,6 +415,11 @@ function TableSection({
         ? null
         : groupRows(entries, visible, schema, overview, filtering),
     [entries, visible, schema, overview, filtering],
+  );
+
+  const lines = useMemo(
+    () => tableLines(entries, visible, groups, schema?.fixed_rows !== true),
+    [entries, visible, groups, schema],
   );
 
   // A row added under a filter it does not match would be added invisibly,
@@ -438,6 +457,26 @@ function TableSection({
   const summarised = cards.length > 0 || sections.length > 0;
   const stacked = first !== undefined && (summarised || first.lower.length > 0);
 
+  // In a block, the table is as wide as the block, and the width it has
+  // beyond its columns' own goes to its wide columns, or to its first where
+  // none is wide. A table below is as wide as its columns.
+  const fills = useMemo(
+    () => (stacked ? fillFields(columns) : NO_FILLS),
+    [stacked, columns],
+  );
+  const drawn = useDrawnLines({
+    table: lines,
+    columns,
+    entries,
+    derived,
+    fills,
+    order: useMemo(() => ({ sort, plan }), [sort, plan]),
+    paneRef,
+    tableRef,
+    within: t.loadError === null && stacked,
+  });
+  const { setActive } = drawn;
+
   /** A card's link leaves the table the way the switcher does: once what was
    *  typed has been written, and not at all while a save is failing. */
   const leaveTo = useCallback(
@@ -449,16 +488,23 @@ function TableSection({
     [pending],
   );
 
-  useEffect(() => {
+  // A row added to a group takes the focus once it is drawn, which making it
+  // the active row sees to.
+  useLayoutEffect(() => {
     const id = t.focusEntry.current;
     if (id === null) return;
+    const row = drawnRow(tableRef.current, id);
+    if (!row && lines.lines.some((line) => line.key === id)) {
+      setActive(id);
+      return;
+    }
     t.focusEntry.current = null;
-    paneRef.current
+    row
       ?.querySelector<HTMLElement>(
-        `tr[data-entry="${id}"] > td:not(:first-child) :is(input, select, textarea, button)`,
+        ":scope > td:not(:first-child) :is(input, select, textarea, button)",
       )
       ?.focus();
-  }, [entries, t.focusEntry]);
+  });
 
   // Where the header and the footer sit against the box the table is drawn
   // in, since their outer corners round only where they are the box's: the
@@ -535,14 +581,39 @@ function TableSection({
   // ── Reordering, which a sorted view has no order to reorder ───────────────
   const dragSource = useRef<number | null>(null);
 
+  const onDragStart = useCallback((from: number) => {
+    dragSource.current = from;
+  }, []);
+  const { forgetPlace } = drawn;
   const onDrop = useCallback(
     (to: number) => {
       const from = dragSource.current;
       dragSource.current = null;
       if (from === null) return;
+      forgetPlace();
       t.moveRow(from, to);
     },
-    [t.moveRow],
+    [t.moveRow, forgetPlace],
+  );
+
+  // How deep each row is shaded under each column that shades within groups.
+  const shades = useMemo((): Shades => {
+    const shading = columns.filter((column) => column.shaded_within !== undefined);
+    if (!schema || shading.length === 0) return NO_SHADES;
+    const rows = entryRows(entries);
+    return new Map(
+      shading.map((column) => [
+        column.field,
+        shadeDepths(schema, column, rows, derived as Derived[]),
+      ]),
+    );
+  }, [schema, columns, entries, derived]);
+
+  // The rows as last written, which only a row's link reads.
+  const linked = schema?.link !== undefined;
+  const savedById = useMemo(
+    () => (linked ? new Map(t.saved.map((e) => [e.id, e.row])) : NO_SAVED),
+    [linked, t.saved],
   );
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -579,47 +650,36 @@ function TableSection({
   const linkTitle = link
     ? (views.find((v) => v.view === link.view)?.title ?? link.view)
     : "";
-  const savedById = new Map(t.saved.map((e) => [e.id, e.row]));
   const footer = overview?.footer;
   const headCls =
     "sticky top-0 z-20 border-b border-border bg-raised py-2 font-medium";
-  // In a block, the table is as wide as the block, and the width it has
-  // beyond its columns' own goes to its wide columns, or to its first where
-  // none is wide. A table below is as wide as its columns.
-  const fills = stacked ? fillFields(columns) : NO_FILLS;
-  // How deep each row is shaded under each column that shades within groups.
-  const shades = new Map(
-    columns
-      .filter((column) => column.shaded_within !== undefined)
-      .map((column) => [
-        column.field,
-        shadeDepths(schema, column, entries.map((e) => e.row), derived as Derived[]),
-      ]),
-  );
 
-  const rowAt = (idx: number) => {
+  // A screen reader counts the rows on the page, so where some are not drawn
+  // it is told how many there are and which these are: the header, the lines,
+  // and the control for adding a row and the footer.
+  const last = !grouped && addable ? 1 : 0;
+  const rowCount = 1 + lines.lines.length + last + (footer ? 1 : 0);
+  const rowIndexOf = (line: number) => (drawn.windowed ? line + 2 : undefined);
+
+  const rowAt = (idx: number, rowIndex: number | undefined) => {
     const entry = entries[idx];
-    const errs = errorsByLine.get(idx + 1) ?? [];
     return (
       <TableRow
         key={entry.id}
         entry={entry}
         position={idx}
+        rowIndex={rowIndex}
         columns={columns}
         fills={fills}
         derived={derived[idx] as Derived}
         shades={shades}
-        errFields={new Set(errs.map((e) => e.field ?? ""))}
-        errTitle={errs
-          .map((e) => `${e.field ? e.field + ": " : ""}${e.message}`)
-          .join("\n")}
+        errors={errorsByLine.get(idx + 1) ?? NO_ERRORS}
         handle={controls.handle}
         remove={controls.remove}
         reorderable={reorderable}
         muted={rowMuted(schema, entry.row, derived[idx] as Derived)}
-        target={
-          link ? savedRowTarget(link, table, entry.row, savedById.get(entry.id)) : null
-        }
+        table={table}
+        saved={savedById.get(entry.id)}
         linkTitle={linkTitle}
         go={go}
         onCell={t.setCell}
@@ -630,10 +690,124 @@ function TableSection({
         onNote={t.setNote}
         onCancel={t.cancelCell}
         onDelete={t.onDelete}
-        onDragStart={() => (dragSource.current = idx)}
-        onDrop={() => onDrop(idx)}
+        onDragStart={onDragStart}
+        onDrop={onDrop}
+        onActive={setActive}
       />
     );
+  };
+
+  // The body, line by line, with each group in a body of its own: its heading,
+  // its rows, and its control for adding a row, which is the only way one is
+  // added. A gap goes in the body of the line above it, and is keyed by that
+  // line, so that no row drawn is moved in the page as the gaps around it
+  // change, which would take the focus from it.
+  const bodies: { group: number; drawn: ReactNode[] }[] = groups ? [] : [{ group: 0, drawn: [] }];
+  let above: string | number = "";
+  for (const part of drawn.parts) {
+    if ("gap" in part) {
+      bodies.at(-1)?.drawn.push(
+        <tr key={`gap:${above}`} aria-hidden>
+          <td
+            colSpan={columns.length + 1}
+            className="p-0"
+            style={{ height: drawn.gapHeight(part.gap) }}
+          />
+        </tr>,
+      );
+      continue;
+    }
+    const line = lines.lines[part.line];
+    const rowIndex = rowIndexOf(part.line);
+    above = line.key;
+    if (line.kind === "row") {
+      bodies.at(-1)?.drawn.push(rowAt(line.index, rowIndex));
+      continue;
+    }
+    const group = groups?.[line.group];
+    if (!group) continue;
+    if (line.kind === "head") {
+      bodies.push({
+        group: line.group,
+        drawn: [
+          <GroupHead
+            key={line.key}
+            group={group}
+            rowIndex={rowIndex}
+            columns={columns}
+            fills={fills}
+          />,
+        ],
+      });
+      continue;
+    }
+    bodies.at(-1)?.drawn.push(
+      <tr key={line.key} className="group-add" aria-rowindex={rowIndex}>
+        <td colSpan={columns.length + 1}>
+          <button
+            type="button"
+            onClick={() => addToGroup(group.key)}
+            aria-label={`Add row to ${group.heading?.title ?? fallbackTitle(group.key)}`}
+          >
+            + Add row
+          </button>
+        </td>
+      </tr>,
+    );
+  }
+
+  /** Tab, Enter and their Shift forms in a cell of the grid move to the next
+   *  cell that can be edited, as gridMove and gridTarget say, drawing its row
+   *  first where it is not. A key in a row's controls, or in a panel a cell
+   *  opened, is left to the browser, as is Tab past either end of the grid.
+   *  Enter past either end stays put. */
+  const moveInGrid = (e: React.KeyboardEvent<HTMLTableElement>) => {
+    const target = e.target as HTMLElement;
+    const cell = target.closest("td");
+    const row = cell?.parentElement;
+    if (!cell || !(row instanceof HTMLTableRowElement) || !row.hasAttribute("data-row")) return;
+    if (!e.currentTarget.contains(row)) return;
+    const move = gridMove({
+      key: e.key,
+      shiftKey: e.shiftKey,
+      ctrlKey: e.ctrlKey,
+      altKey: e.altKey,
+      metaKey: e.metaKey,
+      defaultPrevented: e.defaultPrevented,
+      tag: target.tagName.toLowerCase(),
+    });
+    if (move === null) return;
+    // Each row's first cell holds its controls rather than a column.
+    const column = cell.cellIndex - 1;
+    if (column < 0) return;
+    const order = lines.lines.flatMap((line) => (line.kind === "row" ? [line.index] : []));
+    const to = gridTarget(
+      {
+        rows: order.length,
+        columns: columns.length,
+        editable: (r, c) =>
+          cellEntered(
+            schema,
+            columns[c],
+            entries[order[r]].row,
+            derived[order[r]] as Derived,
+          ),
+      },
+      order.indexOf(Number(row.dataset.row)),
+      column,
+      move,
+    );
+    if (to === null) {
+      if (move === "down" || move === "up") e.preventDefault();
+      return;
+    }
+    e.preventDefault();
+    const { id } = entries[order[to[0]]];
+    if (!drawnRow(tableRef.current, id)) flushSync(() => setActive(id));
+    const entered = drawnRow(tableRef.current, id)?.cells[to[1] + 1];
+    const control = entered && cellControl(entered);
+    control?.focus();
+    if (control instanceof HTMLInputElement) control.select();
   };
 
   const addRowButton = (
@@ -649,6 +823,8 @@ function TableSection({
     <table
       ref={tableRef}
       onKeyDown={moveInGrid}
+      data-windowed={drawn.windowed || undefined}
+      aria-rowcount={drawn.windowed ? rowCount : undefined}
       className={
         "editor-grid border-collapse text-left" +
         (stacked ? " w-full" : "") +
@@ -657,7 +833,10 @@ function TableSection({
       style={{ "--controls": `${controls.width}px` } as React.CSSProperties}
     >
       <thead>
-        <tr className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
+        <tr
+          aria-rowindex={drawn.windowed ? 1 : undefined}
+          className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted"
+        >
           <th
             scope="col"
             className={headCls + " sticky left-0 z-30 w-[var(--controls)] bg-raised pl-3"}
@@ -676,6 +855,7 @@ function TableSection({
                 // let it be, which leaves the rest to those that do.
                 (stacked && !fills.has(column.field) ? " w-[1%]" : "")
               }
+              style={{ minWidth: drawn.widths?.[i] || undefined }}
             >
               {schema.sortable ? (
                 <button
@@ -702,43 +882,21 @@ function TableSection({
           ))}
         </tr>
       </thead>
-      {groups ? (
-        // Each group is a body of its own: its heading, its rows, and its
-        // control for adding a row, which is the only way one is added.
-        groups.map((group) => (
-          <tbody key={`group:${group.key}`}>
-            <GroupHead group={group} columns={columns} fills={fills} />
-            {group.indices.map(rowAt)}
-            {addable && (
-              <tr className="group-add">
-                <td colSpan={columns.length + 1}>
-                  <button
-                    type="button"
-                    onClick={() => addToGroup(group.key)}
-                    aria-label={`Add row to ${group.heading?.title ?? fallbackTitle(group.key)}`}
-                  >
-                    + Add row
-                  </button>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        ))
-      ) : (
-        <tbody>
-          {visible.map(rowAt)}
+      {bodies.map((body) => (
+        <tbody key={groups ? `group:${groups[body.group].key}` : "rows"}>
+          {body.drawn}
           {/* With a footer pinned at the foot, adding a row is the last
               row of the body, so the footer is the one thing pinned. */}
-          {footer && addable && (
-            <tr>
+          {!grouped && footer && addable && (
+            <tr aria-rowindex={rowIndexOf(lines.lines.length)}>
               <td colSpan={columns.length + 1}>{addRowButton}</td>
             </tr>
           )}
         </tbody>
-      )}
+      ))}
       {footer ? (
         <tfoot>
-          <tr className="total">
+          <tr className="total" aria-rowindex={drawn.windowed ? rowCount : undefined}>
             <td />
             <LineCells columns={columns} fills={fills} values={footer.values}>
               {footer.title}
@@ -749,7 +907,7 @@ function TableSection({
         !grouped &&
         addable && (
           <tfoot>
-            <tr>
+            <tr aria-rowindex={rowIndexOf(lines.lines.length)}>
               <td colSpan={columns.length + 1}>{addRowButton}</td>
             </tr>
           </tfoot>
@@ -802,11 +960,7 @@ function TableSection({
   );
 
   const datalistBlock = Object.entries(datalists).map(([id, options]) => (
-    <datalist key={id} id={datalistId(table, id)}>
-      {options.map((option) => (
-        <option key={option} value={option} />
-      ))}
-    </datalist>
+    <Completions key={id} id={datalistId(table, id)} options={options} />
   ));
 
   if (!first) {
@@ -879,32 +1033,36 @@ function TableSection({
             (first.switching ? " opacity-50" : "")
           }
         >
-          <div className="summary-block">
-            {summarised && (
-              <Summary
-                cards={cards}
-                sections={sections}
-                rowStarts={overview?.section_rows}
-                onAsk={leaveTo}
-              />
-            )}
-            <div
-              ref={paneRef}
-              onScroll={markStuck}
-              className={
-                "table-box rounded-lg border border-border bg-surface/40" +
-                boxState +
-                (tooWide ? " too-wide" : "")
-              }
-              style={tooWide ? { maxHeight: boxHeight } : undefined}
-            >
-              {grid}
+          {/* One element holds everything that scrolls, so that its size says
+              when any of it has grown or shrunk. */}
+          <div>
+            <div className="summary-block">
+              {summarised && (
+                <Summary
+                  cards={cards}
+                  sections={sections}
+                  rowStarts={overview?.section_rows}
+                  onAsk={leaveTo}
+                />
+              )}
+              <div
+                ref={paneRef}
+                onScroll={markStuck}
+                className={
+                  "table-box rounded-lg border border-border bg-surface/40" +
+                  boxState +
+                  (tooWide ? " too-wide" : "")
+                }
+                style={tooWide ? { maxHeight: boxHeight } : undefined}
+              >
+                {grid}
+              </div>
             </div>
+            {/* The count is the first table's, so where tables are below it,
+                it is under the first table rather than under the last. */}
+            {first.lower.length > 0 && count}
+            {first.lower}
           </div>
-          {/* The count is the first table's, so where tables are below it,
-              it is under the first table rather than under the last. */}
-          {first.lower.length > 0 && count}
-          {first.lower}
         </div>
       ) : (
         // The pane is the only thing that scrolls sideways, and it takes
@@ -955,61 +1113,46 @@ function cellControl(cell: HTMLTableCellElement): HTMLElement | null {
   return null;
 }
 
-/** Tab, Enter and their Shift forms in a cell of the grid move to the next
- *  cell that can be edited, as gridMove and gridTarget say. A key in a row's
- *  controls, or in a panel a cell opened, is left to the browser, as is Tab
- *  past either end of the grid. Enter past either end stays put. */
-function moveInGrid(e: React.KeyboardEvent<HTMLTableElement>) {
-  const target = e.target as HTMLElement;
-  const cell = target.closest("td");
-  const row = cell?.parentElement;
-  if (!cell || !(row instanceof HTMLTableRowElement) || !row.hasAttribute("data-row")) return;
-  if (!e.currentTarget.contains(row)) return;
-  const move = gridMove({
-    key: e.key,
-    shiftKey: e.shiftKey,
-    ctrlKey: e.ctrlKey,
-    altKey: e.altKey,
-    metaKey: e.metaKey,
-    defaultPrevented: e.defaultPrevented,
-    tag: target.tagName.toLowerCase(),
-  });
-  if (move === null) return;
-  // Each row's first cell holds its controls rather than a column.
-  const cellsOf = (r: HTMLTableRowElement) => Array.from(r.cells).slice(1);
-  const column = cellsOf(row).indexOf(cell);
-  if (column < 0) return;
-  const rows = Array.from(e.currentTarget.querySelectorAll<HTMLTableRowElement>("tr[data-row]"));
-  const controls = rows.map((r) => cellsOf(r).map(cellControl));
-  const to = gridTarget(
-    controls.map((r) => r.map((c) => c !== null)),
-    rows.indexOf(row),
-    column,
-    move,
-  );
-  if (to === null) {
-    if (move === "down" || move === "up") e.preventDefault();
-    return;
-  }
-  e.preventDefault();
-  const control = controls[to[0]][to[1]] as HTMLElement;
-  control.focus();
-  if (control instanceof HTMLInputElement) control.select();
+/** The row of an entry, where it is drawn. */
+function drawnRow(grid: HTMLTableElement | null, id: number): HTMLTableRowElement | null {
+  return grid?.querySelector<HTMLTableRowElement>(`tr[data-entry="${id}"]`) ?? null;
 }
 
+/** What a box completes from. It is drawn again only when an option changes,
+ *  since a list built from a table's rows can be as long as the table. */
+const Completions = memo(
+  function Completions({ id, options }: { id: string; options: readonly string[] }) {
+    return (
+      <datalist id={id}>
+        {options.map((option) => (
+          <option key={option} value={option} />
+        ))}
+      </datalist>
+    );
+  },
+  (was, now) =>
+    was.id === now.id &&
+    was.options.length === now.options.length &&
+    was.options.every((option, i) => option === now.options[i]),
+);
+
 // ── Row ─────────────────────────────────────────────────────────────────────
+/** How deep each shading column shades each row, by field: see shadeDepths. */
+type Shades = ReadonlyMap<string, readonly (number | null)[]>;
+
 interface RowProps {
   entry: RowEntry;
   position: number;
+  /** The row's place among all the table's rows, where only some are drawn. */
+  rowIndex: number | undefined;
   columns: readonly Column[];
   /** The fields whose cells fill their column, which under a summary takes
    *  whatever width the table has beyond its columns' own. */
   fills: ReadonlySet<string>;
   derived: Derived;
   /** How deep each shading column shades each row: see shadeDepths. */
-  shades: ReadonlyMap<string, readonly (number | null)[]>;
-  errFields: Set<string>;
-  errTitle: string;
+  shades: Shades;
+  errors: readonly ValidationError[];
   /** Whether the row has a drag handle at all, which a grouped table's and a
    *  fixed-order table's do not. */
   handle: boolean;
@@ -1019,8 +1162,10 @@ interface RowProps {
   reorderable: boolean;
   /** Whether the row is drawn muted, which is all it changes. */
   muted: boolean;
-  /** The page this row links to, or nothing. */
-  target: RowTarget | null;
+  table: string;
+  /** The row as last written, which its link reads, in a table whose rows have
+   *  links. */
+  saved: Row | undefined;
   /** The heading of the view the link opens. */
   linkTitle: string;
   go: (event: React.MouseEvent<HTMLAnchorElement>, href: string) => void;
@@ -1031,20 +1176,31 @@ interface RowProps {
   /** Put the row back as it was when the focused cell was entered. */
   onCancel: (before: RowEntry) => void;
   onDelete: (id: number) => void;
-  onDragStart: () => void;
-  onDrop: () => void;
+  onDragStart: (position: number) => void;
+  onDrop: (position: number) => void;
+  /** Told when the focus or the pointer goes into the row, or into a panel one
+   *  of its cells opened. */
+  onActive: (id: number) => void;
   /** The table's schema, for its notes and its cells' settings. */
   schema: Schema;
   /** Write the note on one of the row's cells. */
   onNote: (id: number, field: string, text: string) => void;
 }
 
-function TableRow(p: RowProps) {
-  const target = p.target;
+/** One row. It is drawn again only when something it is given changes, so a
+ *  keystroke draws the row it is typed into and not the others. */
+const TableRow = memo(function TableRow(p: RowProps) {
+  const target = p.schema.link
+    ? savedRowTarget(p.schema.link, p.table, p.entry.row, p.saved)
+    : null;
+  const errFields = new Set(p.errors.map((e) => e.field ?? ""));
+  const errTitle = p.errors
+    .map((e) => `${e.field ? e.field + ": " : ""}${e.message}`)
+    .join("\n");
   // A row with nothing in it to edit is worked out elsewhere, so it is not
   // deleted or moved from the page: it has no delete button or drag handle.
   const locked = rowReadOnly(p.schema, p.columns, p.derived);
-  const rowErr = p.errTitle.length > 0;
+  const rowErr = errTitle.length > 0;
   // A sticky cell needs a background of its own, since the rest of the row
   // slides underneath it.
   const stuck = rowErr ? "stuck-error" : "stuck";
@@ -1058,6 +1214,7 @@ function TableRow(p: RowProps) {
       // the row through React all the same; the panel handles its own Esc, so
       // only what is in the row's own cells counts.
       onFocus={(e) => {
+        p.onActive(p.entry.id);
         if (!e.currentTarget.contains(e.target as Node)) return;
         const cell = (e.target as HTMLElement).closest("td");
         const from = e.relatedTarget as Node | null;
@@ -1071,12 +1228,14 @@ function TableRow(p: RowProps) {
         p.onCancel(entered.current);
         (e.target as HTMLElement).blur();
       }}
+      onPointerDown={() => p.onActive(p.entry.id)}
+      aria-rowindex={p.rowIndex}
       data-row={p.position}
       data-entry={p.entry.id}
       data-muted={p.muted || undefined}
-      title={p.errTitle || undefined}
+      title={errTitle || undefined}
       onDragOver={(e) => e.preventDefault()}
-      onDrop={p.reorderable ? p.onDrop : undefined}
+      onDrop={p.reorderable ? () => p.onDrop(p.position) : undefined}
       className={
         "group border-b border-border align-top " +
         (rowErr ? "bg-bad/[0.06] " : "hover:bg-surface/40 ") +
@@ -1091,7 +1250,7 @@ function TableRow(p: RowProps) {
           {p.handle && !locked && (
             <span
               draggable={p.reorderable}
-              onDragStart={p.reorderable ? p.onDragStart : undefined}
+              onDragStart={p.reorderable ? () => p.onDragStart(p.position) : undefined}
               title={
                 p.reorderable
                   ? "Drag to reorder"
@@ -1142,7 +1301,7 @@ function TableRow(p: RowProps) {
           position={p.position}
           derived={p.derived}
           shade={p.shades.get(column.field)?.[p.position] ?? null}
-          error={p.errFields.has(column.field)}
+          error={errFields.has(column.field)}
           sticky={i === 0 ? stuck : null}
           fill={p.fills.has(column.field)}
           onCell={p.onCell}
@@ -1155,7 +1314,7 @@ function TableRow(p: RowProps) {
       ))}
     </tr>
   );
-}
+});
 
 /** Whether Esc in this control abandons its cell's edit: a box that is typed
  *  into, of one line or several. A select, a boolean and a map's chips commit
@@ -1173,16 +1332,18 @@ function abandonsOnEscape(target: HTMLElement): boolean {
  *  rows hold. */
 function GroupHead({
   group,
+  rowIndex,
   columns,
   fills,
 }: {
   group: DrawnGroup;
+  rowIndex: number | undefined;
   columns: readonly Column[];
   fills: ReadonlySet<string>;
 }) {
   const heading = group.heading;
   return (
-    <tr className="group-head">
+    <tr className="group-head" aria-rowindex={rowIndex}>
       <td />
       <LineCells columns={columns} fills={fills} values={heading?.values} header>
         <span className="group-title">

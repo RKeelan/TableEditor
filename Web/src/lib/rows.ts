@@ -6,6 +6,7 @@ import type { CSSProperties } from "react";
 import { amountEdit, amountValue } from "./amount";
 import { dateText, isStoredDate } from "./dates";
 import { formattedText } from "./format";
+import { perKey, perRow } from "./perRow";
 import {
   type Column,
   type Datalist,
@@ -580,55 +581,69 @@ export function datalistOptions(
     const joined = parts.filter((part) => part !== "").join(separator);
     if (joined !== "") seen.add(joined);
   }
-  return [...seen].sort((a, b) => a.localeCompare(b));
+  return [...seen].sort(collator.compare);
 }
 
 // ── Sorting ─────────────────────────────────────────────────────────────────
 
-/** Whether a cell shows nothing, which sorts last in either direction. */
-export function isBlankCell(
-  column: Column,
-  row: Row,
-  derived: Derived,
-): boolean {
-  return cellText(column, row, derived) === "";
+/** What a cell sorts by. */
+export interface SortKey {
+  /** Whether the cell shows nothing, which sorts last in either direction. */
+  blank: boolean;
+  /** The value it shows: a computed column's derived value, and an amount's
+   *  figure. */
+  value: unknown;
+  /** The text compared where the two values are not both numbers or both
+   *  booleans: what the cell shows, and for a date what it stores. */
+  text: string;
 }
 
-/** Compare two rows by one column, ascending. Neither cell may be blank:
+const sortKeys = perKey((column: Column) =>
+  perRow((row, derived): SortKey => {
+    const shown = cellText(column, row, derived);
+    const value =
+      column.type === "amount"
+        ? cellFigure(column, row, derived)
+        : cellValue(column, row, derived);
+    return {
+      blank: shown === "",
+      value,
+      text: column.type === "date" ? asText(value) : shown,
+    };
+  }),
+);
+
+/** What a row sorts by under a column. */
+export function sortKey(column: Column, row: Row, derived: Derived): SortKey {
+  return sortKeys(column)(row, readBy(column, derived));
+}
+
+/** The derivation as far as a column's cells depend on it, which is only a
+ *  computed column's. */
+function readBy(column: Column, derived: Derived): Derived {
+  return column.type === "computed" ? derived : null;
+}
+
+const collator = new Intl.Collator();
+
+/** Compare what two rows sort by, ascending. Neither cell may be blank:
  *  where a blank goes is for `visibleIndices` to say.
  *
- *  What is compared is the value the cell shows, which for a computed column
- *  is the derived value. Two genuine numbers compare numerically, so a
- *  computed column of numbers puts 987 before 1234, and two booleans false
- *  before true. An amount compares by its figure, a sum by what it works out
- *  to. A date compares by the text it stores, since ISO text sorts by
- *  date where the text a date reads as does not, and a month comes before the
- *  days in it. Everything else compares by the text the cell shows, which is
- *  what keeps a value that does not match its column sorting where it
- *  appears. */
-export function compareByColumn(
-  column: Column,
-  a: { row: Row; derived: Derived },
-  b: { row: Row; derived: Derived },
-): number {
-  const left =
-    column.type === "amount"
-      ? cellFigure(column, a.row, a.derived)
-      : cellValue(column, a.row, a.derived);
-  const right =
-    column.type === "amount"
-      ? cellFigure(column, b.row, b.derived)
-      : cellValue(column, b.row, b.derived);
-  if (typeof left === "number" && typeof right === "number") {
-    return left - right;
+ *  Two genuine numbers compare numerically, so a computed column of numbers
+ *  puts 987 before 1234, and two booleans false before true. An amount
+ *  compares by its figure, a sum by what it works out to. A date compares by
+ *  the text it stores, since ISO text sorts by date where the text a date
+ *  reads as does not, and a month comes before the days in it. Everything else
+ *  compares by the text the cell shows, which is what keeps a value that does
+ *  not match its column sorting where it appears. */
+export function compareKeys(a: SortKey, b: SortKey): number {
+  if (typeof a.value === "number" && typeof b.value === "number") {
+    return a.value - b.value;
   }
-  if (typeof left === "boolean" && typeof right === "boolean") {
-    return Number(left) - Number(right);
+  if (typeof a.value === "boolean" && typeof b.value === "boolean") {
+    return Number(a.value) - Number(b.value);
   }
-  if (column.type === "date") return asText(left).localeCompare(asText(right));
-  return cellText(column, a.row, a.derived).localeCompare(
-    cellText(column, b.row, b.derived),
-  );
+  return collator.compare(a.text, b.text);
 }
 
 export type SortDirection = "asc" | "desc";
@@ -702,6 +717,19 @@ export function parseFilter(
   return { field: null, terms: trimmed.toLowerCase() };
 }
 
+const searchText = perKey((columns: readonly Column[]) => {
+  const textOf = (computed: boolean) => {
+    const searched = columns.filter((column) => (column.type === "computed") === computed);
+    // A filter is one line, so one that spans two cells matches neither.
+    return perRow((row, derived) =>
+      searched.map((column) => cellSearchText(column, row, derived)).join("\n"),
+    );
+  };
+  const stored = textOf(false);
+  const computed = textOf(true);
+  return (row: Row, derived: Derived) => `${stored(row, null)}\n${computed(row, derived)}`;
+});
+
 /** Whether the filter finds a row. A search of every column also searches
  *  `extra`, lowercased text the row is known by beyond its own cells: in a
  *  grouped table, its group's heading, since the group field is usually not a
@@ -721,10 +749,7 @@ export function rowMatches(
       : false;
   }
   return (
-    extra.includes(plan.terms) ||
-    columns.some((column) =>
-      cellSearchText(column, row, derived).includes(plan.terms),
-    )
+    extra.includes(plan.terms) || searchText(columns)(row, derived).includes(plan.terms)
   );
 }
 

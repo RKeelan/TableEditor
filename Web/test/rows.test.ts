@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Column, Row, Schema } from "../src/lib/schema";
+import type { Column, Derived, Row, Schema } from "../src/lib/schema";
 import {
   boxInput,
   boxText,
@@ -10,7 +10,7 @@ import {
   CHIP_VALUE_SHRINK,
   cellMismatch,
   chipsFor,
-  compareByColumn,
+  compareKeys,
   controlWidth,
   datalistOptions,
   editsAsLines,
@@ -28,6 +28,7 @@ import {
   rowMatches,
   rowMuted,
   selectOptions,
+  sortKey,
   speakUrl,
   widthChOf,
   withLineBreaksOf,
@@ -45,6 +46,14 @@ const sorted = (column: Column, rows: readonly Row[], derived: readonly unknown[
     field: column.field,
     direction: "asc",
   });
+
+interface Sorted {
+  row: Row;
+  derived: Derived;
+}
+
+const compare = (column: Column, a: Sorted, b: Sorted) =>
+  compareKeys(sortKey(column, a.row, a.derived), sortKey(column, b.row, b.derived));
 
 const title: Column = { field: "title", label: "Title", type: "string" };
 const notes: Column = { field: "notes", label: "Notes", type: "text", wide: true };
@@ -1034,8 +1043,8 @@ describe("a date cell", () => {
     const a = { row: { acquired: "2019-12-31" }, derived: null };
     const b = { row: { acquired: "2020-01-01" }, derived: null };
     // 31-Dec-2019 reads after 01-Jan-2020 as text.
-    expect(compareByColumn(acquired, a, b)).toBeLessThan(0);
-    expect(compareByColumn(acquired, b, a)).toBeGreaterThan(0);
+    expect(compare(acquired, a, b)).toBeLessThan(0);
+    expect(compare(acquired, b, a)).toBeGreaterThan(0);
     expect(sorted(acquired, [{}, a.row], [])).toEqual([1, 0]);
   });
 
@@ -1067,8 +1076,8 @@ describe("a date cell that allows a month", () => {
     const month = { row: { expected: "2026-11" }, derived: null };
     const day = { row: { expected: "2026-11-02" }, derived: null };
     const before = { row: { expected: "2026-10-31" }, derived: null };
-    expect(compareByColumn(expected, month, day)).toBeLessThan(0);
-    expect(compareByColumn(expected, before, month)).toBeLessThan(0);
+    expect(compare(expected, month, day)).toBeLessThan(0);
+    expect(compare(expected, before, month)).toBeLessThan(0);
   });
 
   test("is found by how it reads and by what it stores", () => {
@@ -1238,8 +1247,8 @@ describe("an amount cell", () => {
   test("sorts by its figure, a sum by what it works out to", () => {
     const a = { row: { spent: "100/2" }, derived: null };
     const b = { row: { spent: 9 }, derived: null };
-    expect(compareByColumn(spent, a, b)).toBeGreaterThan(0);
-    expect(compareByColumn(spent, b, a)).toBeLessThan(0);
+    expect(compare(spent, a, b)).toBeGreaterThan(0);
+    expect(compare(spent, b, a)).toBeLessThan(0);
   });
 
   test("is found by the figure it shows or the text it stores", () => {

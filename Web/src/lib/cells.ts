@@ -2,7 +2,7 @@
 // gives a cell, and the notes a row keeps on its cells. The rules about them
 // that need no browser are here, so the cell and its note only draw them.
 
-import { selectOptions } from "./rows";
+import { cellMismatch, selectOptions } from "./rows";
 import type { CellSettings, Column, Derived, Row, Schema } from "./schema";
 import type { Tone } from "./view";
 
@@ -56,6 +56,19 @@ export function cellReadOnly(column: Column, settings: CellSettings): boolean {
     settings.read_only === true ||
     figureOf(column, settings) !== null
   );
+}
+
+/** Whether the keyboard can enter a cell: it takes input, and it is not a map
+ *  or a list holding something its column does not describe, whose button is
+ *  disabled. */
+export function cellEntered(
+  schema: Pick<Schema, "cells_from">,
+  column: Column,
+  row: Row,
+  derived: Derived,
+): boolean {
+  if (cellReadOnly(column, cellSettings(schema, derived, column.field))) return false;
+  return (column.type !== "map" && column.type !== "list") || !cellMismatch(column, row);
 }
 
 /** Whether every cell of a row is read-only, by its column or its derivation,

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  cellEntered,
   cellReadOnly,
   cellSettings,
   figureOf,
@@ -81,6 +82,26 @@ describe("a row read-only in every cell", () => {
     expect(cellReadOnly(total, {})).toBe(true);
     expect(cellReadOnly(jan, {})).toBe(false);
     expect(cellReadOnly(jan, { read_only: true })).toBe(true);
+  });
+});
+
+describe("a cell the keyboard moves to", () => {
+  const counts: Column = { field: "counts", label: "Counts", type: "map" };
+
+  test("is any that can be edited", () => {
+    expect(cellEntered(schema, line, {}, null)).toBe(true);
+    expect(cellEntered(schema, total, {}, null)).toBe(false);
+    const derived = { cells: { line: { read_only: true } } };
+    expect(cellEntered(schema, line, {}, derived)).toBe(false);
+    expect(cellEntered(schema, jan, {}, derived)).toBe(true);
+  });
+
+  test("is not a map or a list holding something else, which has no control", () => {
+    expect(cellEntered(schema, counts, { counts: { bog: 2 } }, null)).toBe(true);
+    expect(cellEntered(schema, counts, {}, null)).toBe(true);
+    expect(cellEntered(schema, counts, { counts: "bog" }, null)).toBe(false);
+    expect(cellEntered(schema, { ...counts, type: "list" }, { counts: "bog" }, null)).toBe(false);
+    expect(cellEntered(schema, jan, { jan: "1+" }, null)).toBe(true);
   });
 });
 

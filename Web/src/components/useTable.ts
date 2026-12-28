@@ -21,6 +21,7 @@ import {
 import { describeError } from "../lib/errors";
 import { groupInsertIndex, groupRows, newGroupRow } from "../lib/groups";
 import type { Page } from "../lib/page";
+import { rowsText } from "../lib/perRow";
 import { writeNote } from "../lib/cells";
 import { newRow, writeCell, writeListItems, writeMapEntry } from "../lib/rows";
 import {
@@ -111,7 +112,7 @@ export function useTable({
   const schemaRef = useRef<Schema | null>(null);
   schemaRef.current = schema;
 
-  const rowsKey = useMemo(() => JSON.stringify(entryRows(entries)), [entries]);
+  const rowsKey = useMemo(() => rowsText(entryRows(entries)), [entries]);
   const rowsKeyRef = useRef(rowsKey);
   rowsKeyRef.current = rowsKey;
   // The latest keystroke recorded. A value typed over itself changes no row,
@@ -127,7 +128,7 @@ export function useTable({
    *  same tick sends them. */
   const show = useCallback((next: RowEntry[]) => {
     entriesRef.current = next;
-    rowsKeyRef.current = JSON.stringify(entryRows(next));
+    rowsKeyRef.current = rowsText(entryRows(next));
     setEntries(next);
   }, []);
 
@@ -263,7 +264,7 @@ export function useTable({
       if (mine !== loads.current) return;
       if (adopt && !adopt()) return;
       const loaded = toEntries(data.rows);
-      const key = JSON.stringify(data.rows);
+      const key = rowsText(data.rows);
       entriesRef.current = loaded;
       rowsKeyRef.current = key;
       reading.current += 1;

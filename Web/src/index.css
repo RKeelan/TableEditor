@@ -614,6 +614,14 @@
       text-overflow: ellipsis;
     }
   }
+  /* Where only some of a table's rows are drawn, the page itself keeps the rows
+     in view where they are as others are drawn above them, so the browser does
+     not do it as well. */
+  .table-box:has(> [data-windowed]),
+  .summary-body:has([data-windowed]) {
+    overflow-anchor: none;
+  }
+
   /* A row brought into view by the keyboard is not left under the footer,
      whichever of the box and the body under a summary is scrolling it. */
   .table-box.has-footer,
