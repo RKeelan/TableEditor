@@ -71,6 +71,43 @@ impl Link {
     }
 }
 
+/// A page of the app's own HTML, such as a map or a chart, which the shell
+/// draws in a frame below its top bar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Frame {
+    name: &'static str,
+    title: String,
+    html: &'static str,
+}
+
+impl Frame {
+    /// A frame named `name`, which is its `?frame=` value and what
+    /// [`App::switcher`] places it by, labelled `title` in the top bar, and
+    /// showing `html`, a whole document.
+    ///
+    /// The document is served at `/api/frames/<name>`, so it reads a table at
+    /// the relative address `../<table>`. The name follows a link's rules.
+    pub fn new(name: &'static str, title: impl Into<String>, html: &'static str) -> Self {
+        Self {
+            name,
+            title: title.into(),
+            html,
+        }
+    }
+
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    pub fn html(&self) -> &'static str {
+        self.html
+    }
+}
+
 /// One repository's editor: a name for the shell, the tables it serves, and
 /// the views it computes.
 pub trait App: Send + Sync + 'static {
@@ -92,8 +129,15 @@ pub trait App: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// The pages of the app's own HTML, in the order the top bar offers them,
+    /// after the tables, unless [`App::switcher`] orders them otherwise. An
+    /// app with none leaves this alone.
+    fn frames(&self) -> Vec<Frame> {
+        Vec::new()
+    }
+
     /// The links the top bar offers beside the pages, in the order it offers
-    /// them, after the tables, unless [`App::switcher`] orders them
+    /// them, after the frames, unless [`App::switcher`] orders them
     /// otherwise. An app with none leaves this alone.
     fn links(&self) -> Vec<Link> {
         Vec::new()
@@ -102,14 +146,15 @@ pub trait App: Send + Sync + 'static {
     /// The names of the pages and links the top bar offers, in the order it
     /// offers them. The default is each view its `in_switcher` leaves in, in
     /// the order of [`App::views`], then each such table, in the order of
-    /// [`App::tables`], then each link, in the order of [`App::links`].
+    /// [`App::tables`], then each frame, in the order of [`App::frames`], then
+    /// each link, in the order of [`App::links`].
     ///
     /// `in_switcher` says which pages are offered, and this says only where,
-    /// so an app ordering them otherwise names each of those pages and each
-    /// link once and nothing else. A name is enough, since no two of them
+    /// so an app ordering them otherwise names each of those pages, each
+    /// frame and each link once and nothing else. A name is enough, since no two of them
     /// share one.
     fn switcher(&self) -> Vec<&'static str> {
-        listed_in_order(&self.views(), &self.tables(), &self.links())
+        listed_in_order(&self.views(), &self.tables(), &self.frames(), &self.links())
     }
 
     /// What a bare address opens.
@@ -160,10 +205,11 @@ pub trait App: Send + Sync + 'static {
 }
 
 /// What a top bar offers where the app does not order it: each view that is
-/// listed, then each table that is, then every link.
+/// listed, then each table that is, then every frame, then every link.
 pub(crate) fn listed_in_order(
     views: &[&dyn View],
     tables: &[&dyn Table],
+    frames: &[Frame],
     links: &[Link],
 ) -> Vec<&'static str> {
     views
@@ -176,6 +222,7 @@ pub(crate) fn listed_in_order(
                 .filter(|table| table.listed())
                 .map(|table| table.route()),
         )
+        .chain(frames.iter().map(Frame::name))
         .chain(links.iter().map(Link::name))
         .collect()
 }

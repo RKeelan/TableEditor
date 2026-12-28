@@ -50,7 +50,7 @@ pub struct ServerArgs {
     #[command(subcommand)]
     pub command: Option<ServerCommand>,
 
-    /// Table or view to open by name. Defaults to the app's front page.
+    /// Table, view or frame to open by name. Defaults to the app's front page.
     pub table: Option<String>,
 
     /// Port to bind on 127.0.0.1. Defaults to the app's own port, so two
@@ -113,7 +113,7 @@ impl ServerArgs {
         default_page: &str,
         default_port: u16,
     ) -> clap::Command {
-        let table = format!("Table or view to open by name. Defaults to {default_page}.");
+        let table = format!("Table, view or frame to open by name. Defaults to {default_page}.");
         let port = format!("Port to bind on 127.0.0.1. Defaults to {default_port}.");
         rewrite_help(command, &table, &port)
     }
@@ -203,7 +203,7 @@ fn refused_scheme(url: &str) -> Option<&'static str> {
         .find(|refused| scheme.eq_ignore_ascii_case(refused))
 }
 
-/// Panic where a table, a view or a link, which is what `kind` says, takes a name
+/// Panic where a table, a view, a frame or a link, which is what `kind` says, takes a name
 /// the editor reserves or one an address would escape.
 fn check_name(kind: &str, name: &str) {
     assert!(
@@ -314,10 +314,11 @@ impl Server {
     /// parameter that view does not declare. Panics when [`App::switcher`]
     /// names a page the app does not serve, names one twice, names one its
     /// `in_switcher` keeps out, or leaves out one its `in_switcher` keeps in
-    /// or one of [`App::links`]. Panics when a link takes a reserved name, a
-    /// name with a character an address would escape, or the name of a table,
-    /// a view or another link, and when its address has the scheme
-    /// `javascript:`, `data:` or `vbscript:`.
+    /// or one of [`App::frames`] or [`App::links`]. Panics when a frame or a
+    /// link takes a reserved name, a name with a character an address would
+    /// escape, or the name of a table, a view, or another frame or link, and
+    /// when a link's address has the scheme `javascript:`, `data:` or
+    /// `vbscript:`.
     /// Panics when a table names a table below it that the app does not serve,
     /// names itself or one table twice, names a table another table also
     /// names, or names a table that has tables below it itself.
@@ -400,6 +401,20 @@ impl Server {
             }
         }
 
+        // A frame is a page, so its name may not be one that a table, a view
+        // or another frame has.
+        let frames = app.frames();
+        let mut framed: Vec<&'static str> = Vec::new();
+        for frame in &frames {
+            let name = frame.name();
+            check_name("frame", name);
+            assert!(
+                !tables.contains(&name) && !seen.contains(&name) && !framed.contains(&name),
+                "frame \"{name}\" has the same name as another page; each name belongs to one page"
+            );
+            framed.push(name);
+        }
+
         // A link's name is what the switcher places it by, so it is held to
         // a page's rules and may not be one a page or another link has.
         let links = app.links();
@@ -408,7 +423,7 @@ impl Server {
             let name = link.name();
             check_name("link", name);
             assert!(
-                !tables.contains(&name) && !seen.contains(&name),
+                !tables.contains(&name) && !seen.contains(&name) && !framed.contains(&name),
                 "link \"{name}\" has the same name as a page; each name belongs to one thing"
             );
             assert!(
@@ -440,11 +455,14 @@ impl Server {
         // offered, and nothing about which those are. A page it left out
         // would otherwise be put somewhere nobody chose, or hidden by a
         // second way of saying what `in_switcher` already says.
-        let listed = table::listed_in_order(&app.views(), &app.tables(), &links);
+        let listed = table::listed_in_order(&app.views(), &app.tables(), &frames, &links);
         let mut placed: Vec<&'static str> = Vec::new();
         for name in app.switcher() {
             assert!(
-                tables.contains(&name) || seen.contains(&name) || linked.contains(&name),
+                tables.contains(&name)
+                    || seen.contains(&name)
+                    || framed.contains(&name)
+                    || linked.contains(&name),
                 "the switcher names \"{name}\", which this app does not serve"
             );
             assert!(
@@ -464,6 +482,10 @@ impl Server {
             assert!(
                 !linked.contains(&name),
                 "the switcher leaves out the link \"{name}\"; every link has a place in it"
+            );
+            assert!(
+                !framed.contains(&name),
+                "the switcher leaves out the frame \"{name}\"; every frame has a place in it"
             );
             panic!(
                 "the switcher leaves out \"{name}\", which in_switcher keeps in it; give it a \
@@ -674,6 +696,9 @@ impl Server {
         let base = format!("http://127.0.0.1:{port}/");
         match args.table.as_deref() {
             Some(name) if self.app.view(name).is_some() => format!("{base}?view={name}"),
+            Some(name) if self.app.frames().iter().any(|f| f.name() == name) => {
+                format!("{base}?frame={name}")
+            }
             Some(name) => format!("{base}?table={name}"),
             None => match self.app.front() {
                 Front::FirstTable => match self.app.tables().first() {
@@ -729,7 +754,7 @@ mod tests {
     use crate::fixture::{Clashing, Library, Straying};
     use crate::schema::{Column, RowLink, Schema};
     use crate::table::TableLogic;
-    use crate::table::{App, Link, Table};
+    use crate::table::{App, Frame, Link, Table};
     use crate::view::{Param, View, ViewArgs, ViewData, ViewLogic};
 
     /// A binary that takes the editor's arguments unchanged.
@@ -1250,7 +1275,7 @@ mod tests {
         fn switcher(&self) -> Vec<&'static str> {
             match &self.order {
                 Some(order) => order.clone(),
-                None => table::listed_in_order(&self.views(), &self.tables(), &self.links),
+                None => table::listed_in_order(&self.views(), &self.tables(), &[], &self.links),
             }
         }
     }
@@ -1357,6 +1382,60 @@ mod tests {
             "Catalogue",
             " \u{1}JavaScript:alert(1)",
         )]));
+    }
+
+    /// The fixture's books with the frames a test names, and an order where it
+    /// gives one.
+    struct WithFrames(Vec<&'static str>, Option<Vec<&'static str>>);
+
+    impl App for WithFrames {
+        fn name(&self) -> &str {
+            "With frames"
+        }
+        fn tables(&self) -> Vec<&dyn Table> {
+            vec![&crate::fixture::Books]
+        }
+        fn frames(&self) -> Vec<Frame> {
+            let frame = |name: &&'static str| Frame::new(name, "Frame", "<p>");
+            self.0.iter().map(frame).collect()
+        }
+        fn switcher(&self) -> Vec<&'static str> {
+            self.1.clone().unwrap_or_else(|| {
+                table::listed_in_order(&self.views(), &self.tables(), &self.frames(), &[])
+            })
+        }
+    }
+
+    #[test]
+    fn a_frame_is_offered_after_the_tables_and_opened_by_name() {
+        let server = Server::new(WithFrames(vec!["map"], None));
+        assert_eq!(server.app.switcher(), ["books", "map"]);
+        let args = parse(&["library", "web", "map"]);
+        assert_eq!(server.url(&args, 8787), "http://127.0.0.1:8787/?frame=map");
+    }
+
+    #[test]
+    #[should_panic(expected = "the switcher leaves out the frame \"map\"")]
+    fn the_switcher_may_not_leave_out_a_frame() {
+        let _ = Server::new(WithFrames(vec!["map"], Some(vec!["books"])));
+    }
+
+    #[test]
+    #[should_panic(expected = "frame \"books\" has the same name as another page")]
+    fn a_frame_may_not_share_a_tables_name() {
+        let _ = Server::new(WithFrames(vec!["books"], None));
+    }
+
+    #[test]
+    #[should_panic(expected = "frame \"map\" has the same name as another page")]
+    fn a_frame_may_not_share_another_frames_name() {
+        let _ = Server::new(WithFrames(vec!["map", "map"], None));
+    }
+
+    #[test]
+    #[should_panic(expected = "frame \"frames\" uses a reserved name")]
+    fn a_frame_may_not_take_a_reserved_name() {
+        let _ = Server::new(WithFrames(vec!["frames"], None));
     }
 
     #[test]

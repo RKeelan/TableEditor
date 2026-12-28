@@ -14,6 +14,7 @@ import {
   controlWidthOfColumn,
   correctedHref,
   formValues,
+  frameHref,
   hrefFor,
   isEmptySection,
   sectionRows,
@@ -860,6 +861,25 @@ describe("what the top bar offers", () => {
     ]);
   });
 
+  test("puts the frames between the tables and the links", () => {
+    const app: AppPayload = {
+      name: "Library",
+      tables: [{ table: "books", title: "Books" }],
+      frames: [{ frame: "map", title: "Map" }],
+      links: [
+        { link: "catalogue", title: "Catalogue", url: "https://example.com/" },
+      ],
+    };
+    const names = (from: AppPayload) =>
+      offered(from).map((o) => `${o.kind}:${o.name}`);
+    expect(names(app)).toEqual(["table:books", "frame:map", "link:catalogue"]);
+    expect(names({ ...app, switcher: ["map", "catalogue", "books"] })).toEqual([
+      "frame:map",
+      "link:catalogue",
+      "table:books",
+    ]);
+  });
+
   test("puts links wherever the app's order puts them", () => {
     const app: AppPayload = {
       name: "Library",
@@ -933,7 +953,14 @@ describe("whether the app serves what was asked for", () => {
     name: "Library",
     views: [{ view: "on-loan", title: "On loan" }],
     tables: [{ table: "books", title: "Books" }],
+    frames: [{ frame: "map", title: "Map" }],
   };
+
+  test("says so for a frame it has, and not for one it has not", () => {
+    expect(isServed(app, parseTarget(frameHref("map")))).toBe(true);
+    expect(isServed(app, { kind: "frame", name: "books" })).toBe(false);
+    expect(isServed({ name: "Bare", tables: [] }, { kind: "frame", name: "map" })).toBe(false);
+  });
 
   test("says so for a view and a table it has", () => {
     expect(isServed(app, { kind: "view", name: "on-loan", args: {} })).toBe(true);

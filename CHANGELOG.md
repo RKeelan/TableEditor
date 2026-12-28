@@ -46,4 +46,6 @@ So, before 1.0, each `0.x` is a compatibility line for the Rust API. A release t
 
 `0.10.0` removes `Table::param_keys`, whose answer is the keys of `Table::controls`, and takes a minor release for that. A consumer that neither calls nor implements it compiles against `0.10.0` unchanged apart from the pin. A shutdown from another site's page is a 403, a sum nested more than 100 deep is no figure, and the page's text uses more conventional wording. It is the earliest version on crates.io: the versions before it are tagged in this repository.
 
+`0.10.1` lets an app add pages of its own HTML, such as a map or a chart, which the shell draws in a frame below its top bar. To the Rust API it adds `Frame` and the defaulted `App::frames`, and it reserves the name `frames`, which no table, view or link may take. `GET /api/app` carries a `frames` key only where an app has some, so a consumer of `0.10.0` compiles against it unchanged apart from the pin and gets the page it had.
+
 A published version is permanent. crates.io allows a version to be yanked, which stops new resolution picking it up, but never replaced, and anything already depending on it keeps working. A mistake is fixed by publishing the next version, not by editing this one.

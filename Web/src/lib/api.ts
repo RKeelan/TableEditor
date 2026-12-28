@@ -5,6 +5,7 @@ import { ApiError, NoAnswerError } from "./errors";
 import type { Overview, Row, Schema, ValidationError } from "./schema";
 import type {
   ActionResult,
+  FrameEntry,
   LinkEntry,
   TableEntry,
   ViewEntry,
@@ -14,14 +15,15 @@ import type {
 
 /** `GET api/app`: the shell's name, what it serves, the links its top bar
  *  carries, the order its switcher offers them in, and what a bare address
- *  opens. `views`, `links`, `switcher` and `front` are absent from an app that
- *  has none, and `switcher` from one whose order is the views, then the
- *  tables, then the links. */
+ *  opens. `views`, `frames`, `links`, `switcher` and `front` are absent from an
+ *  app that has none, and `switcher` from one whose order is the views, then
+ *  the tables, then the frames, then the links. */
 export interface AppPayload {
   name: string;
   subtitle?: string;
   views?: ViewEntry[];
   tables: TableEntry[];
+  frames?: FrameEntry[];
   links?: LinkEntry[];
   switcher?: string[];
   front?: { view: string } | { table: string };
@@ -122,6 +124,11 @@ async function asJson<T>(res: Response): Promise<T> {
 export function querySuffix(args: Record<string, string>): string {
   const query = new URLSearchParams(args).toString();
   return query === "" ? "" : `?${query}`;
+}
+
+/** The address of a frame's document. */
+export function frameSource(name: string): string {
+  return `${api()}/frames/${encodeURIComponent(name)}`;
 }
 
 export function getApp(): Promise<AppPayload> {
