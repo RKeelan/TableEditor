@@ -16,6 +16,7 @@
 
 import type { EditedLine, PutResult } from "./api";
 import { changedOnDisk, describeError } from "./errors";
+import { rowsText } from "./perRow";
 import type { Row } from "./schema";
 import { rowsAsWritten } from "./stamp";
 
@@ -257,7 +258,7 @@ export function writer(parts: WriterParts): Writer {
       // adoption of the stamp back.
       written =
         result.stamped && result.stamped.length > 0
-          ? JSON.stringify(rowsAsWritten(write.rows, result.stamped))
+          ? rowsText(rowsAsWritten(write.rows, result.stamped))
           : write.key;
       stated = result.version;
       failures = 0;

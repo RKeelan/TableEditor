@@ -44,6 +44,29 @@ The example writes to its own `Data/*.jsonl`, so edits made while developing sho
 
 Each of the example's hooks says on its standard error when it is called—`library: wrote Books.jsonl`—which a server run with `--api-only` shows. Where `LIBRARY_NOTICE` is set, every write answers with it as the sentence `after_write` has for the reader, so the notice beside the time of the last save, and after an action's own sentence, can be looked at. Where `LIBRARY_DOCK` is set, the Purchases table docks its overview's cards, so a table's docked cards can be looked at beside its summary's section.
 
+## How long drawing may take
+
+Whatever a table's size, a reader should not have to wait for it. These are the longest times allowed, for a table of 12 columns holding every type of cell, in a window of 1600 by 1000 pixels. Each runs until the change has been painted:
+
+- first draw, from the rows arriving: 1 s
+- a keystroke in a cell, whether or not the table is sorted: 50 ms
+- the longest that the page is held up in the pause after typing, when it derives and saves: 200 ms
+- a scroll of 500 pixels: 100 ms
+- a scroll from one end of the table to the other: 150 ms
+- a change of sort: 200 ms
+- the first letter typed in the filter box: 200 ms
+
+They are the same at 1,000 and at 10,000 rows, flat or grouped, since the number of rows drawn is the same: see [Long tables](editor.md#long-tables). The exception is a change of sort in a table of up to 200 rows, which is drawn whole. Every row moves, so it may take 400 ms.
+
+`bun run --cwd Web measure` times them. It serves tables of invented rows, opens each in headless Chrome, and drives it over the DevTools protocol. It fails where one is over its limit. What is done several times, such as a keystroke, is held to its limit by the middle time, and the slowest is printed beside it. Build the bundle first, since it opens `assets/index.html`, and run it on a machine that is otherwise idle.
+
+- `bun run --cwd Web measure flat-5000` times the tables named, which are `flat`, `grouped` or `stacked` and a number of rows. Only the tables it times by default have limits.
+- `--page <file>` opens another build of the page, to compare two.
+- `--serve --port <port>` serves the tables and leaves them up, to look at in a browser.
+- `CHROME_PATH` says where Chrome is, where it isn't found.
+
+It isn't a CI gate, because the times depend on the machine and on what else it is running. The gate is `Web/test/drawn.test.ts`, which holds the number of rows drawn to a fixed bound at any size of table. What it can't show is that a keystroke draws only its own row, which is up to `TableRow` being given the same props as before. So run the timed check after a change to `TableEditor.tsx`, `useDrawnLines.ts` or anything they give a row.
+
 ## Releasing
 
 Run from the repository root, on `main`, with a clean tree:
@@ -71,6 +94,7 @@ Publishing needs a crates.io token: create one at [crates.io/settings/tokens](ht
 - `bun install --cwd Web` — install the bundle's dependencies
 - `bun test --cwd Web` — test the bundle's helpers (CI gate)
 - `bun check --cwd Web` — type-check the bundle
+- `bun run --cwd Web measure` — time the built page with thousands of rows, and fail where it is over a limit
 - `bun run --cwd Web build` — type-check and build, writing `assets/index.html` (CI gate)
 - `./Deploy.ps1` — install and build in one step
 - `./Release.ps1` — build, test the bundle, package, check the packaged page, and dry-run the publish (CI gate)

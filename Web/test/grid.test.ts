@@ -44,11 +44,12 @@ describe("gridMove", () => {
 
 describe("gridTarget", () => {
   // Three rows; the middle one is read-only but for its last cell.
-  const grid = [
+  const cells = [
     [true, true, true],
     [false, false, true],
     [true, false, true],
   ];
+  const grid = { rows: 3, columns: 3, editable: (r: number, c: number) => cells[r][c] };
 
   test("right goes to the next cell, and on to the next row's first", () => {
     expect(gridTarget(grid, 0, 0, "right")).toEqual([0, 1]);
@@ -73,5 +74,13 @@ describe("gridTarget", () => {
     expect(gridTarget(grid, 2, 1, "down")).toBeNull();
     expect(gridTarget(grid, 0, 1, "up")).toBeNull();
     expect(gridTarget(grid, 2, 1, "up")).toEqual([0, 1]);
+  });
+
+  test("only the cells a move passes are asked about", () => {
+    let asked = 0;
+    const tall = { rows: 10_000, columns: 3, editable: () => (asked++, true) };
+    expect(gridTarget(tall, 5000, 2, "right")).toEqual([5001, 0]);
+    expect(gridTarget(tall, 5000, 2, "down")).toEqual([5001, 2]);
+    expect(asked).toBe(2);
   });
 });

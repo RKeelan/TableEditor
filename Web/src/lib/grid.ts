@@ -28,34 +28,42 @@ export function gridMove(key: {
   return null;
 }
 
+/** The cells a move goes between: how many rows and columns there are, and
+ *  whether a cell can be focused, which is asked only of the cells a move
+ *  passes. */
+export interface Grid {
+  rows: number;
+  columns: number;
+  editable: (row: number, column: number) => boolean;
+}
+
 /** The cell a move lands on, as [row, column], or null where there is none.
- *  `editable[r][c]` says whether that cell can be focused. Right and left read
- *  the grid row by row, so the last cell of a row goes on to the first of the
- *  next; down and up keep the column. Cells that cannot be focused are passed
- *  over. */
+ *  Right and left read the grid row by row, so the last cell of a row goes on
+ *  to the first of the next; down and up keep the column. Cells that cannot be
+ *  focused are passed over. */
 export function gridTarget(
-  editable: readonly (readonly boolean[])[],
+  grid: Grid,
   row: number,
   column: number,
   move: GridMove,
 ): [number, number] | null {
   if (move === "down" || move === "up") {
     const step = move === "down" ? 1 : -1;
-    for (let r = row + step; r >= 0 && r < editable.length; r += step) {
-      if (editable[r][column]) return [r, column];
+    for (let r = row + step; r >= 0 && r < grid.rows; r += step) {
+      if (grid.editable(r, column)) return [r, column];
     }
     return null;
   }
   const step = move === "right" ? 1 : -1;
   let r = row;
   let c = column + step;
-  while (r >= 0 && r < editable.length) {
-    while (c >= 0 && c < editable[r].length) {
-      if (editable[r][c]) return [r, c];
+  while (r >= 0 && r < grid.rows) {
+    while (c >= 0 && c < grid.columns) {
+      if (grid.editable(r, c)) return [r, c];
       c += step;
     }
     r += step;
-    if (r >= 0 && r < editable.length) c = step === 1 ? 0 : editable[r].length - 1;
+    c = step === 1 ? 0 : grid.columns - 1;
   }
   return null;
 }

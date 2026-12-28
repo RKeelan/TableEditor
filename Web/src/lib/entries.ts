@@ -8,7 +8,7 @@
 // be tested without a browser.
 
 import type { Column, Derived, Row } from "./schema";
-import { type Sort, compareByColumn, isBlankCell, rowMatches } from "./rows";
+import { type Sort, compareKeys, rowMatches, sortKey } from "./rows";
 import type { FilterPlan } from "./rows";
 
 export interface RowEntry {
@@ -87,7 +87,8 @@ export function editedLines(
 export function lastEdit(entries: readonly RowEntry[]): number {
   let latest = 0;
   for (const entry of entries) {
-    for (const seq of Object.values(entry.edited ?? {})) {
+    if (!entry.edited) continue;
+    for (const seq of Object.values(entry.edited)) {
       latest = Math.max(latest, seq);
     }
   }
@@ -245,12 +246,13 @@ export function visibleIndices(
   if (!sort || !column) return indices;
 
   const sign = sort.direction === "asc" ? 1 : -1;
+  const keys = entries.map((entry, i) =>
+    sortKey(column, entry.row, derived[i] as Derived),
+  );
   return indices.sort((i, j) => {
-    const a = { row: entries[i].row, derived: derived[i] as Derived };
-    const b = { row: entries[j].row, derived: derived[j] as Derived };
-    const blankA = isBlankCell(column, a.row, a.derived);
-    const blankB = isBlankCell(column, b.row, b.derived);
-    if (blankA || blankB) return blankA === blankB ? 0 : blankA ? 1 : -1;
-    return compareByColumn(column, a, b) * sign;
+    const a = keys[i];
+    const b = keys[j];
+    if (a.blank || b.blank) return a.blank === b.blank ? 0 : a.blank ? 1 : -1;
+    return compareKeys(a, b) * sign;
   });
 }
