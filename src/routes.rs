@@ -4,7 +4,7 @@
 //! the files of the app's icon, then the page. `GET /api/health` and `POST /api/shutdown` manage the
 //! process, `GET /api/app` describes the shell, `/api/views/<view>` reaches a
 //! view and `/api/views/<view>/actions/<name>` reaches what one of its buttons
-//! writes, and `/api/<table>` reaches a table's read, write, derive and
+//! writes, `/api/frames/<frame>` serves one of the app's own pages, and `/api/<table>` reaches a table's read, write, derive and
 //! version endpoints.
 //!
 //! A request that names no endpoint this server has is answered before the
@@ -31,7 +31,7 @@ use tiny_http::{Header, Method, Request, Response};
 use crate::context::Context;
 use crate::error::ApiError;
 use crate::head;
-use crate::table::{App, Front, Lower, Placement, Table, listed_in_order};
+use crate::table::{App, Frame, Front, Lower, Placement, Table, listed_in_order};
 use crate::view::ViewArgs;
 
 const JSON: &str = "application/json";
@@ -42,13 +42,14 @@ const TEXT: &str = "text/plain; charset=utf-8";
 /// may keep them for a week rather than asking on every page load.
 const ICON_CACHE: &str = "public, max-age=604800";
 
-/// The path segments the editor takes for itself, which no table, view or link
-/// may use as a name. `app`, `health` and `shutdown` are the control
-/// endpoints; `views` is the prefix a view is reached under; `derive` is the
+/// The path segments the editor takes for itself, which no table, view, frame
+/// or link may use as a name. `app`, `health` and `shutdown` are the control
+/// endpoints; `views` is the prefix a view is reached under, and `frames` a
+/// frame; `derive` is the
 /// name of one of a table's endpoints; `stop` is the subcommand clap reads
 /// before the positional name; and the rest are the files of an app's icon,
 /// served at the root.
-pub(crate) const RESERVED_NAMES: [&str; 13] = [
+pub(crate) const RESERVED_NAMES: [&str; 14] = [
     "android-chrome-192x192",
     "android-chrome-512x512",
     "app",
@@ -56,6 +57,7 @@ pub(crate) const RESERVED_NAMES: [&str; 13] = [
     "derive",
     "favicon-16x16",
     "favicon-32x32",
+    "frames",
     "health",
     "icon",
     "manifest",
@@ -143,6 +145,17 @@ pub(crate) fn handle(
         let args = parse_query(request.url());
         let result = context(named).and_then(|ctx| view.handle_get(&args, &ctx));
         return respond_json(request, result);
+    }
+    if let Some(frame) = parse_frame_route(app, &path) {
+        if method != Method::Get {
+            return respond_json(request, Err(wrong_method()));
+        }
+        return respond_with(
+            request,
+            200,
+            &[("Content-Type", HTML), ("Cache-Control", NO_STORE)],
+            frame.html().as_bytes(),
+        );
     }
     if let Some(route) = parse_api_route(app, &path) {
         let result = dispatch(&mut request, &method, &route, shared, named);
@@ -240,6 +253,13 @@ fn parse_view_route<'a>(app: &'a dyn App, path: &str) -> Option<&'a dyn crate::v
     // The segment is decoded, so a name written out with an escape or two
     // reaches the view it names.
     app.view(&decode(path.strip_prefix("/api/views/")?))
+}
+
+/// Parse an `/api/frames/<frame>` path into the frame it names, on the same
+/// terms.
+fn parse_frame_route(app: &dyn App, path: &str) -> Option<Frame> {
+    let name = decode(path.strip_prefix("/api/frames/")?);
+    app.frames().into_iter().find(|frame| frame.name() == name)
 }
 
 /// Parse an `/api/views/<view>/actions/<name>` path into the view and the
@@ -690,7 +710,7 @@ fn health_payload(app: &dyn App) -> Result<String, ApiError> {
 }
 
 /// `GET /api/app`: what the shell needs to draw its header, its switcher, and
-/// whatever a bare address opens. An app with no views, no links, no order of
+/// whatever a bare address opens. An app with no views, frames or links, no order of
 /// its own for the switcher, and no declared front page sends none of those
 /// keys, so its payload is `name`, `subtitle` and `tables` alone.
 #[derive(Serialize)]
@@ -701,6 +721,8 @@ struct AppPayload<'a> {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     views: Vec<ViewEntry<'a>>,
     tables: Vec<TableEntry<'a>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    frames: Vec<FrameEntry<'a>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     links: Vec<LinkEntry<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -729,6 +751,12 @@ struct ViewEntry<'a> {
 }
 
 #[derive(Serialize)]
+struct FrameEntry<'a> {
+    frame: &'a str,
+    title: &'a str,
+}
+
+#[derive(Serialize)]
 struct LinkEntry<'a> {
     link: &'a str,
     title: &'a str,
@@ -750,12 +778,14 @@ enum FrontEntry<'a> {
 fn app_payload(app: &dyn App) -> Result<String, ApiError> {
     let views = app.views();
     let tables = app.tables();
+    let frames = app.frames();
     let links = app.links();
-    // Views, tables and links, the first two as `in_switcher` lists them, is
-    // an order a page works out from the three lists, so the switcher is sent
+    // Views, tables, frames and links, the first two as `in_switcher` lists
+    // them, is an order a page works out from the four lists, so the switcher is sent
     // only where the app orders it otherwise.
     let switcher = app.switcher();
-    let switcher = (switcher != listed_in_order(&views, &tables, &links)).then_some(switcher);
+    let switcher =
+        (switcher != listed_in_order(&views, &tables, &frames, &links)).then_some(switcher);
     to_json(&AppPayload {
         name: app.name(),
         subtitle: app.subtitle(),
@@ -773,6 +803,13 @@ fn app_payload(app: &dyn App) -> Result<String, ApiError> {
                 table: t.route(),
                 title: t.heading(),
                 in_switcher: t.listed(),
+            })
+            .collect(),
+        frames: frames
+            .iter()
+            .map(|f| FrameEntry {
+                frame: f.name(),
+                title: f.title(),
             })
             .collect(),
         links: links
@@ -1254,6 +1291,45 @@ mod tests {
                 r#"{"link":"catalogue","title":"Catalogue","url":"https://example.com/"}]}"#
             )
         );
+    }
+
+    /// The fixture's books with a frame and a link.
+    struct Framed;
+
+    impl App for Framed {
+        fn name(&self) -> &str {
+            "Framed"
+        }
+        fn tables(&self) -> Vec<&dyn Table> {
+            vec![&Books]
+        }
+        fn frames(&self) -> Vec<Frame> {
+            vec![Frame::new("map", "Map", "<!DOCTYPE html><p>Here</p>")]
+        }
+        fn links(&self) -> Vec<Link> {
+            vec![Link::new("catalogue", "Catalogue", "https://example.com/")]
+        }
+    }
+
+    #[test]
+    fn an_app_with_frames_sends_them_between_the_tables_and_the_links() {
+        assert_eq!(
+            app_payload(&Framed).unwrap(),
+            concat!(
+                r#"{"name":"Framed","tables":[{"table":"books","title":"Books"}],"#,
+                r#""frames":[{"frame":"map","title":"Map"}],"#,
+                r#""links":[{"link":"catalogue","title":"Catalogue","url":"https://example.com/"}]}"#
+            )
+        );
+    }
+
+    #[test]
+    fn a_frame_is_reached_by_its_name() {
+        let html = |path| parse_frame_route(&Framed, path).map(|frame| frame.html());
+        assert_eq!(html("/api/frames/map"), Some("<!DOCTYPE html><p>Here</p>"));
+        assert_eq!(html("/api/frames/books"), None);
+        assert_eq!(html("/api/frames/map/more"), None);
+        assert_eq!(html("/api/frames"), None);
     }
 
     #[test]

@@ -869,7 +869,7 @@ impl TableLogic for Purchases {
         .rows(branches.iter().map(|branch| {
             let here = spent(Some(&branch.code));
             // A share of nothing is no share at all, and is left empty.
-            let share = (total > 0.0).then(|| here / total);
+            let share = (total > 0.0).then_some(here / total);
             json!({ "branch": branch.name, "spent": here, "share": share })
         }))?;
 

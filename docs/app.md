@@ -63,7 +63,7 @@ The page is one file built before any app is known, so the server writes the app
 
 ## Reserved names
 
-A table, a view or a link may not be named `app`, `derive`, `health`, `shutdown`, `stop`, or `views`, nor after any of the icon's files without its extension: `icon`, `favicon-16x16`, `favicon-32x32`, `apple-touch-icon`, `android-chrome-192x192`, `android-chrome-512x512`, or `manifest`. `app`, `health`, `shutdown` and `views` are matched before the table routes, `views` because `/api/views/<view>` is one; `derive` is reserved because it is the name of a table's endpoint, `/api/<table>/derive`; and `stop` is the `stop` subcommand, which clap reads before the positional name, so such a table would be unreachable. The icon's names are reserved so that no table or view shares a name with a file the editor serves. Building a `Server` over any of them panics rather than serving it.
+A table, a view, a frame or a link may not be named `app`, `derive`, `frames`, `health`, `shutdown`, `stop`, or `views`, nor after any of the icon's files without its extension: `icon`, `favicon-16x16`, `favicon-32x32`, `apple-touch-icon`, `android-chrome-192x192`, `android-chrome-512x512`, or `manifest`. `app`, `frames`, `health`, `shutdown` and `views` are matched before the table routes, `frames` and `views` because `/api/frames/<frame>` and `/api/views/<view>` are among them; `derive` is reserved because it is the name of a table's endpoint, `/api/<table>/derive`; and `stop` is the `stop` subcommand, which clap reads before the positional name, so such a table would be unreachable. The icon's names are reserved so that no table or view shares a name with a file the editor serves. Building a `Server` over any of them panics rather than serving it.
 
 ## Launching
 

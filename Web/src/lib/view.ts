@@ -70,6 +70,12 @@ export function switcherTables(tables: readonly TableEntry[]): TableEntry[] {
   return tables.filter((entry) => entry.in_switcher !== false);
 }
 
+/** One of the pages of an app's own HTML, as `api/app` lists it. */
+export interface FrameEntry {
+  frame: string;
+  title: string;
+}
+
 /** One of the links an app puts in its top bar, as `api/app` lists it: an
  *  address that is not one of the app's pages, such as a document another
  *  program opens. */
@@ -82,23 +88,25 @@ export interface LinkEntry {
 /** One entry the top bar offers: a page, by its kind and name, or a link, by
  *  its name and address, each with its title. */
 export type Offer =
-  | { kind: "view" | "table"; name: string; title: string }
+  | { kind: "view" | "table" | "frame"; name: string; title: string }
   | { kind: "link"; name: string; title: string; url: string };
 
 /** What the top bar offers, in order. Where the app orders it, `switcher`
  *  names the entries, each looked up among the views, then the tables, then
- *  the links, and a name that is none of them is skipped. Otherwise it is the
- *  views and then the tables, each as `in_switcher` lists them, and then the
- *  links: the views are where the reading happens, the tables where the
+ *  the frames, then the links, and a name that is none of them is skipped.
+ *  Otherwise it is the views and then the tables, each as `in_switcher` lists
+ *  them, then the frames, and then the links: the views are where the reading happens, the tables where the
  *  typing happens, and the links lead away. An app that offers nothing gets
  *  no switcher at all, which leaves its name and the theme button. */
 export function offered(app: {
   views?: readonly ViewEntry[];
   tables: readonly TableEntry[];
+  frames?: readonly FrameEntry[];
   links?: readonly LinkEntry[];
   switcher?: readonly string[];
 }): Offer[] {
   const views = app.views ?? [];
+  const frames = app.frames ?? [];
   const links = app.links ?? [];
   const asView = (v: ViewEntry): Offer => ({
     kind: "view",
@@ -109,6 +117,11 @@ export function offered(app: {
     kind: "table",
     name: t.table,
     title: t.title,
+  });
+  const asFrame = (f: FrameEntry): Offer => ({
+    kind: "frame",
+    name: f.frame,
+    title: f.title,
   });
   const asLink = (l: LinkEntry): Offer => ({
     kind: "link",
@@ -122,6 +135,8 @@ export function offered(app: {
       if (view) return [asView(view)];
       const table = app.tables.find((t) => t.table === name);
       if (table) return [asTable(table)];
+      const frame = frames.find((f) => f.frame === name);
+      if (frame) return [asFrame(frame)];
       const link = links.find((l) => l.link === name);
       return link ? [asLink(link)] : [];
     });
@@ -129,6 +144,7 @@ export function offered(app: {
   return [
     ...switcherViews(views).map(asView),
     ...switcherTables(app.tables).map(asTable),
+    ...frames.map(asFrame),
     ...links.map(asLink),
   ];
 }
@@ -259,10 +275,11 @@ export interface ActionResult {
 }
 
 /** What the address asks for: a view or a table, each with its parameters,
- *  or nothing, in which case the app's own front page decides. */
+ *  a frame, or nothing, in which case the app's own front page decides. */
 export type Target =
   | { kind: "view"; name: string; args: Record<string, string> }
   | { kind: "table"; name: string; args: Record<string, string> }
+  | { kind: "frame"; name: string }
   | { kind: "none" };
 
 /** Read the address. A page's parameters are the rest of the query string, so
@@ -284,6 +301,8 @@ export function parseTarget(search: string): Target {
   if (table !== null && table !== "") {
     return { kind: "table", name: table, args: rest("table") };
   }
+  const frame = query.get("frame");
+  if (frame !== null && frame !== "") return { kind: "frame", name: frame };
   return { kind: "none" };
 }
 
@@ -409,6 +428,11 @@ export function tableHref(
     if (key !== "table" && key !== "view") query.set(key, args[key]);
   }
   return `?${query.toString()}`;
+}
+
+/** The address of a frame. */
+export function frameHref(name: string): string {
+  return `?${new URLSearchParams({ frame: name }).toString()}`;
 }
 
 /** Where a row of a table links to: the address, and the name a screen
@@ -727,6 +751,9 @@ export function isServed(app: AppPayload, target: Target): boolean {
   }
   if (target.kind === "table") {
     return app.tables.some((t) => t.table === target.name);
+  }
+  if (target.kind === "frame") {
+    return (app.frames ?? []).some((f) => f.frame === target.name);
   }
   return false;
 }

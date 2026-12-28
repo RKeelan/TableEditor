@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { type AppPayload, getApp } from "./lib/api";
+import { type AppPayload, frameSource, getApp } from "./lib/api";
 import { describeError } from "./lib/errors";
 import { holdsTable, pendingActions } from "./lib/pending";
 import { type PendingSave, leave } from "./lib/save";
 import {
+  frameHref,
   isPageClick,
   isServed,
   offered,
@@ -97,7 +98,9 @@ export function App() {
       ? (app.views ?? []).find((v) => v.view === target.name)?.title
       : app && target && target.kind === "table"
         ? app.tables.find((t) => t.table === target.name)?.title
-        : undefined;
+        : app && target && target.kind === "frame"
+          ? (app.frames ?? []).find((f) => f.frame === target.name)?.title
+          : undefined;
   // A table the top bar does not offer is headed with its title, since with
   // nothing lit in the top bar nothing else says which page this is. A view
   // heads its own page either way.
@@ -147,7 +150,9 @@ export function App() {
                         ? o.url
                         : o.kind === "view"
                           ? viewHref(o.name, {})
-                          : tableHref(o.name)
+                          : o.kind === "frame"
+                            ? frameHref(o.name)
+                            : tableHref(o.name)
                     }
                     title={o.title}
                     active={target?.kind === o.kind && target.name === o.name}
@@ -176,6 +181,12 @@ export function App() {
             views={app.views ?? []}
             tables={app.tables}
             onAsk={ask}
+          />
+        ) : target?.kind === "frame" ? (
+          <iframe
+            src={frameSource(target.name)}
+            title={heading}
+            className="-mx-3 -my-3 min-h-0 flex-1 border-0 sm:-mx-5 sm:-my-4"
           />
         ) : tableWaits ? (
           <p className="text-sm text-muted">Saving…</p>
