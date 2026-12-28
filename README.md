@@ -10,13 +10,13 @@ The browser holds no per-repository knowledge. Every table sends a column schema
 ## Depending on the crate
 
 ```toml
-table-editor = "=0.10.1"
+table-editor = "=0.10.2"
 ```
 
 The default `server` feature is the editor: the HTTP server, the launcher, the column schema, the loopback probes, and the embedded bundle. A crate that only reads and writes the table files turns it off:
 
 ```toml
-table-editor = { version = "=0.10.1", default-features = false }
+table-editor = { version = "=0.10.2", default-features = false }
 ```
 
 That leaves the `jsonl` codec, the `amount` module and the error types, which depend only on `serde` and `serde_json`.
