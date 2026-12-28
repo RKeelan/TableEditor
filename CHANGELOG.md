@@ -48,4 +48,6 @@ So, before 1.0, each `0.x` is a compatibility line for the Rust API. A release t
 
 `0.10.1` lets an app add pages of its own HTML, such as a map or a chart, which the shell draws in a frame below its top bar. To the Rust API it adds `Frame` and the defaulted `App::frames`, and it reserves the name `frames`, which no table, view or link may take. `GET /api/app` carries a `frames` key only where an app has some, so a consumer of `0.10.0` compiles against it unchanged apart from the pin and gets the page it had.
 
+`0.10.2` draws only the rows in view in a table of more than 200 rows, so one of thousands opens, scrolls, sorts and takes typing without a wait. The browser's own Find sees only the rows that are drawn, while the filter box still searches them all. It changes nothing in the Rust API.
+
 A published version is permanent. crates.io allows a version to be yanked, which stops new resolution picking it up, but never replaced, and anything already depending on it keeps working. A mistake is fixed by publishing the next version, not by editing this one.

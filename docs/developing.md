@@ -11,7 +11,7 @@ table-editor = { git = "https://github.com/RKeelan/TableEditor.git", rev = "<sha
 table-editor = { path = "../TableEditor" }
 ```
 
-The consumer's `table-editor = "=0.10.1"` stays as it is; the patch decides what that resolves to. The patched checkout's version has to match the pin, or cargo ignores the patch. A patched checkout serves whatever bundle that checkout has built, so run `./Deploy.ps1` there first or the editor's page is the placeholder. Keep the stanza in a gitignored `.cargo/config.toml` where it should not reach the consumer's history.
+The consumer's `table-editor = "=0.10.2"` stays as it is; the patch decides what that resolves to. The patched checkout's version has to match the pin, or cargo ignores the patch. A patched checkout serves whatever bundle that checkout has built, so run `./Deploy.ps1` there first or the editor's page is the placeholder. Keep the stanza in a gitignored `.cargo/config.toml` where it should not reach the consumer's history.
 
 ## The browser bundle
 
